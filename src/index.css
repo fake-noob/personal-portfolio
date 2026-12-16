@@ -121,6 +121,41 @@ h3,
   75% { transform: translate(1%, 2%); }
 }
 
+/* Certifications shelf — every plaque reads its own light level (--lit) */
+.cert-card {
+  --lit: 0;
+  transform: translateY(calc(var(--lit) * -7px)) scale(calc(0.985 + var(--lit) * 0.015));
+  border-color: rgba(0, 150, 180, calc(0.12 + var(--lit) * 0.5));
+  box-shadow:
+    0 0 calc(var(--lit) * 38px) rgba(0, 170, 200, calc(var(--lit) * 0.32)),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.04 + var(--lit) * 0.14));
+  transition:
+    border-color 120ms linear,
+    box-shadow 160ms linear;
+  background-image: linear-gradient(
+    108deg,
+    transparent 34%,
+    rgba(226, 250, 255, calc(var(--lit) * 0.16)) 50%,
+    transparent 66%
+  );
+  background-size: 220% 100%;
+  background-position: calc(100% - var(--lit) * 60%) 0;
+}
+.cert-issuer {
+  opacity: calc(0.22 + var(--lit) * 0.78);
+}
+.shelf-ledge {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(0, 150, 180, 0.35) 18%,
+    rgba(120, 225, 245, 0.5) 50%,
+    rgba(0, 150, 180, 0.35) 82%,
+    transparent
+  );
+  box-shadow: 0 0 18px rgba(0, 150, 180, 0.35);
+}
+
 /* Spotlight hover for bento cards */
 .spotlight-card {
   position: relative;

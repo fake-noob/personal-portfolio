@@ -1,10 +1,16 @@
-import { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei'
-import { Bloom, DepthOfField, EffectComposer, Vignette } from '@react-three/postprocessing'
+import {
+  Bloom,
+  ChromaticAberration,
+  DepthOfField,
+  EffectComposer,
+  Vignette,
+} from '@react-three/postprocessing'
 import * as THREE from 'three'
-import { frame, selectProject, setTab, useSceneValue } from './sceneStore'
-import { nodeById } from './networkData'
+import { frame, fx, selectProject, setTab, useSceneValue, useQuality, qualityDebug, sampleFrameTime, type QualityTier } from './sceneStore'
+import { getNetworkGraph, useNetworkGraph } from './networkData'
 import { tabDim } from './CameraRig'
 import FluidBackground from './FluidBackground'
 import CameraRig from './CameraRig'
@@ -19,7 +25,6 @@ function Lights() {
   const ambient = useRef<THREE.AmbientLight>(null)
   const key = useRef<THREE.DirectionalLight>(null)
   const fill = useRef<THREE.PointLight>(null)
-  const spot = useRef<THREE.SpotLight>(null)
 
   useFrame((state, delta) => {
     const k = Math.min(1, delta * 4)
@@ -43,15 +48,6 @@ function Lights() {
       const v = 16 * (1 - dim) * moody
       fill.current.intensity += (v - fill.current.intensity) * k
     }
-
-    // Swinging interrogation bulb — a slow pendulum high above the network.
-    const s = spot.current
-    if (s) {
-      const t = state.clock.elapsedTime
-      const target = frame.tab === 1 ? 300 * (1 - dim * 0.8) : 0
-      s.intensity += (target - s.intensity) * Math.min(1, delta * 2.2)
-      s.position.set(Math.sin(t * 0.45) * 6.5, 11.5, Math.cos(t * 0.31) * 4.5 + 1)
-    }
   })
 
   return (
@@ -60,19 +56,7 @@ function Lights() {
       <directionalLight ref={key} position={[6, 9, 12]} intensity={1.7} color="#e8f1ff" />
       <pointLight ref={fill} position={[0, 1, 6]} intensity={16} distance={34} decay={2} color="#2e6f8e" />
       <pointLight position={[-8, -2, 4]} intensity={9} distance={30} decay={2} color="#355f96" />
-      <spotLight
-        ref={spot}
-        position={[0, 11.5, 1]}
-        angle={0.62}
-        penumbra={0.55}
-        intensity={0}
-        distance={0}
-        decay={1.35}
-        color="#dce9ff"
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-bias={-0.0004}
-      />
+      {/* the swinging interrogation bulb lives in NeuralNetwork's rig */}
     </>
   )
 }
@@ -81,39 +65,103 @@ function Lights() {
  * Post-processing per tab: the intro and deep-dive blur the network behind
  * the glass (depth of field); the network tab renders it sharp with bloom so
  * the reverse-traversal glow reads.
+ *
+ * Quality tiers (sceneStore):
+ *   high — full pipeline + DOF + chromatic aberration + shadows
+ *   mid  — DOF off, shadows off, dpr capped at 1.25
+ *   low  — also no chromatic aberration
  */
 function Effects() {
   const tab = useSceneValue(() => frame.tab)
-  const focused = useSceneValue(() => frame.selectedId !== null)
+  const selected = useSceneValue(() => frame.selectedId !== null)
+  const quality = useQuality()
+  const tier: QualityTier = quality.tier
+  const focused = selected && tab === 1
   // Everything except the network tab shows the miniature network, blurred.
-  const blurred = tab !== 1
+  // Hovering a project / stepping an experience sharpens the subgraph it
+  // lights, so the background mini-network responds to the foreground UI.
+  const blurred = tab !== 1 && !(selected && (tab === 2 || tab === 3))
+  const baseBloom = blurred ? 0.55 : 0.8
+  const canDof = tier === 'high'
+  const canCa = tier !== 'low'
 
-  if (blurred) {
-    return (
-      <EffectComposer multisampling={0}>
-        <DepthOfField focusDistance={0.008} focalLength={0.12} bokehScale={6} height={400} />
-        <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.6} luminanceSmoothing={0.15} />
-        <Vignette eskil={false} offset={0.18} darkness={0.62} />
-      </EffectComposer>
+  // Tab-change pulse: chromatic aberration spikes and decays with fx.kick,
+  // while bloom flares then settles back to the branch's resting intensity.
+  const bloomRef = useRef<{ intensity: number } | null>(null)
+  const caRef = useRef<{ offset: THREE.Vector2 } | null>(null)
+  const caOffset = useMemo(() => new THREE.Vector2(0, 0), [])
+
+  useFrame(() => {
+    const k = fx.kick * fx.kick
+    const x = k * 0.006
+    const y = k * 0.004
+    caOffset.set(x, y)
+    if (caRef.current?.offset) caRef.current.offset.set(x, y)
+    if (bloomRef.current) bloomRef.current.intensity = baseBloom + k * 1.4
+  })
+
+  const pipeline = focused ? 'focused' : blurred ? 'blurred' : 'sharp'
+  const key = `${pipeline}-${tier}`
+
+  // Build the pass list imperatively: EffectComposer's children typing rejects
+  // false/null, and each effect must be a direct child.
+  const passes: JSX.Element[] = []
+  if (canDof) {
+    passes.push(
+      blurred ? (
+        <DepthOfField key="dof" focusDistance={0.008} focalLength={0.12} bokehScale={6} height={400} />
+      ) : (
+        <DepthOfField key="dof" focusDistance={0.024} focalLength={0.05} bokehScale={5.5} height={320} />
+      ),
     )
   }
-
-  if (focused) {
-    return (
-      <EffectComposer multisampling={0}>
-        <DepthOfField focusDistance={0.024} focalLength={0.05} bokehScale={5.5} height={320} />
-        <Bloom mipmapBlur intensity={0.8} luminanceThreshold={0.55} luminanceSmoothing={0.15} />
-        <Vignette eskil={false} offset={0.18} darkness={0.62} />
-      </EffectComposer>
+  if (canCa) {
+    passes.push(
+      <ChromaticAberration
+        key="ca"
+        ref={caRef as never}
+        offset={caOffset}
+        radialModulation
+        modulationOffset={0.3}
+      />,
     )
   }
+  passes.push(
+    <Bloom
+      key="bloom"
+      ref={bloomRef as never}
+      mipmapBlur
+      intensity={baseBloom}
+      luminanceThreshold={blurred ? 0.6 : 0.55}
+      luminanceSmoothing={0.15}
+    />,
+    <Vignette key="vignette" eskil={false} offset={0.18} darkness={0.62} />,
+  )
 
   return (
-    <EffectComposer multisampling={0}>
-      <Bloom mipmapBlur intensity={0.8} luminanceThreshold={0.55} luminanceSmoothing={0.15} />
-      <Vignette eskil={false} offset={0.18} darkness={0.62} />
+    <EffectComposer key={key} multisampling={0}>
+      {passes}
     </EffectComposer>
   )
+}
+
+/**
+ * Adaptive-quality monitor + renderer shadow switch. Runs inside the canvas
+ * so it measures the real frame cadence; steps down one tier when the rolling
+ * 60-frame average exceeds 22 ms (see sceneStore.sampleFrameTime).
+ */
+function QualityMonitor() {
+  const gl = useThree((s) => s.gl)
+  const quality = useQuality()
+  const tier = quality.tier
+  useFrame((_, delta) => {
+    sampleFrameTime(delta)
+  })
+  useEffect(() => {
+    gl.shadowMap.enabled = tier === 'high'
+    gl.shadowMap.needsUpdate = true
+  }, [gl, tier])
+  return null
 }
 
 /** Dev-only handles so the scene can be inspected from the console/tests. */
@@ -121,6 +169,7 @@ function DebugBridge() {
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
   const gl = useThree((s) => s.gl)
+  const graph = useNetworkGraph()
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const w = window as unknown as Record<string, unknown>
@@ -128,17 +177,23 @@ function DebugBridge() {
     w.__camera = camera
     w.__gl = gl
     w.__frame = frame
-    w.__nodes = nodeById
+    w.__nodes = graph.nodeById
+    w.__graph = graph
     w.__THREE = THREE
     w.__setTab = setTab
     w.__select = selectProject
-  }, [scene, camera, gl])
+    w.__quality = qualityDebug
+  }, [scene, camera, gl, graph])
   return null
 }
 
 export default function SceneCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const tab = useSceneValue(() => frame.tab)
+  const quality = useQuality()
+  const tier = quality.tier
+  // dpr cap per tier: mid 1.25, low 1
+  const dpr: [number, number] | number = tier === 'low' ? 1 : tier === 'mid' ? [1, 1.25] : [1, 1.75]
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
@@ -173,7 +228,9 @@ export default function SceneCanvas() {
         // Dragging orbits. A focused experience head releases its lock, but a
         // selected project keeps its traversal lit so the user can revolve
         // around the highlighted graph freely.
-        const sel = frame.selectedId ? nodeById.get(frame.selectedId) : null
+        const sel = frame.selectedId
+          ? getNetworkGraph().nodeById.get(frame.selectedId)
+          : null
         if (sel && sel.col === 2) selectProject(null)
         frame.orbitActive = 1
       }
@@ -197,8 +254,8 @@ export default function SceneCanvas() {
     <div className="fixed inset-0 z-0">
       <Canvas
         ref={canvasRef}
-        dpr={[1, 1.75]}
-        shadows="percentage"
+        dpr={dpr}
+        shadows={tier === 'high' ? 'percentage' : false}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
         camera={{ position: [0, 0.5, 30], fov: 50, near: 0.1, far: 160 }}
         onPointerMissed={() => {
@@ -241,6 +298,7 @@ export default function SceneCanvas() {
           </Environment>
         </Suspense>
         <Effects />
+        <QualityMonitor />
         <DebugBridge />
       </Canvas>
     </div>

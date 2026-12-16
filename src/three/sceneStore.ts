@@ -46,6 +46,142 @@ export const frame = {
 
   /** selected output node id (drives reverse-traversal glow + focus) */
   selectedId: null as string | null,
+
+  /** world-space position of the pointer light (network tab) */
+  cursorWorld: new THREE.Vector3(),
+  /** 0..1 presence of the pointer light — smoothed so nodes settle on exit */
+  cursorStrength: 0,
+
+  /** 0..1 first-load boot progress (1 = finished or skipped) */
+  boot: 0,
+}
+
+/**
+ * Short-lived one-shot effects. `kick` is set to 1 by a tab change and decays
+ * every frame — it drives the FOV lunge, chromatic aberration pulse and bloom
+ * flare that make a tab switch feel like a synaptic jump.
+ */
+export const fx = {
+  kick: 0,
+}
+
+/** Honor prefers-reduced-motion for the one-shot transition effects. */
+export const REDUCED_MOTION =
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/* ------------------------------------------------------------------ */
+/* Adaptive quality — one-way tiers decided from the rolling frame time */
+/* ------------------------------------------------------------------ */
+
+export type QualityTier = 'high' | 'mid' | 'low'
+
+export interface QualityState {
+  tier: QualityTier
+}
+
+function initialQualityTier(): QualityTier {
+  if (typeof window === 'undefined') return 'high'
+  const coarse = !!window.matchMedia?.('(pointer: coarse)').matches
+  const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0
+  const cores = navigator.hardwareConcurrency || 8
+  // Touch / coarse-pointer hardware with <= 4 cores starts on the light tier.
+  if ((coarse || touch) && cores <= 4) return 'low'
+  return 'high'
+}
+
+let qualityTier: QualityTier = initialQualityTier()
+let qualitySnap: QualityState = { tier: qualityTier }
+const qualityListeners = new Set<() => void>()
+
+/** Rolling frame-time diagnostics (ms) — read by the DEV bridge only. */
+const perf = { warmup: 3, frames: 0, accum: 0, avgFrameMs: 0, samples: 0, hold: false }
+
+export function getQuality(): QualityState {
+  return qualitySnap
+}
+
+export function useQuality(): QualityState {
+  return useSyncExternalStore(
+    (l) => {
+      qualityListeners.add(l)
+      return () => {
+        qualityListeners.delete(l)
+      }
+    },
+    () => qualitySnap,
+    () => qualitySnap,
+  )
+}
+
+/** Set a tier explicitly (dev tools / tests). Downgrades are the normal path. */
+export function setQualityTier(tier: QualityTier): void {
+  if (tier === qualityTier) return
+  qualityTier = tier
+  qualitySnap = { tier }
+  if (import.meta.env.DEV) console.info(`[quality] tier → ${tier}`)
+  qualityListeners.forEach((l) => l())
+}
+
+/** Step down exactly one tier. Never steps back up within a session. */
+export function stepQualityDown(): boolean {
+  if (qualityTier === 'low') return false
+  setQualityTier(qualityTier === 'high' ? 'mid' : 'low')
+  return true
+}
+
+/**
+ * Feed one frame's delta (seconds) into the adaptive-quality monitor.
+ * 3 s warm-up, then 60-frame windows; a window averaging above 22 ms steps
+ * the tier down once (no upward transitions, so it can never flap).
+ */
+export function sampleFrameTime(delta: number): void {
+  if (!(delta > 0) || !isFinite(delta)) return
+  if (perf.warmup > 0) {
+    perf.warmup -= delta
+    return
+  }
+  perf.frames += 1
+  perf.accum += delta * 1000
+  if (perf.frames < 60) return
+  const avg = perf.accum / perf.frames
+  perf.frames = 0
+  perf.accum = 0
+  perf.samples += 1
+  perf.avgFrameMs = perf.avgFrameMs === 0 ? avg : perf.avgFrameMs * 0.5 + avg * 0.5
+  // `hold` (DEV bridge only) freezes automatic downgrades so each tier can be
+  // measured independently; it is false in normal use.
+  if (!perf.hold && avg > 22) stepQualityDown()
+}
+
+/** Dev-only snapshot + forced-downgrade hook for the console bridge. */
+export const qualityDebug = {
+  get tier() {
+    return qualityTier
+  },
+  get avgFrameMs() {
+    return perf.avgFrameMs
+  },
+  get samples() {
+    return perf.samples
+  },
+  setTier: setQualityTier,
+  stepDown: stepQualityDown,
+  setHold(hold: boolean) {
+    perf.hold = hold
+  },
+  /** Reset the rolling window (used when measuring per-tab frame times). */
+  resetSamples() {
+    perf.warmup = 1.2
+    perf.frames = 0
+    perf.accum = 0
+    perf.avgFrameMs = 0
+    perf.samples = 0
+  },
+}
+
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  console.info(`[quality] initial tier: ${qualityTier}`)
 }
 
 type Listener = () => void
@@ -68,6 +204,88 @@ export function selectProject(id: string | null) {
   emit()
 }
 
+/* ------------------------------------------------------------------ */
+/* Boot sequence — first load per session, skippable                   */
+/* ------------------------------------------------------------------ */
+
+export const BOOT_MS = 2200
+const BOOT_STORAGE_KEY = 'ahzam_boot_seen'
+
+type BootSkipHandler = () => void
+let bootStarted = false
+let bootSkipHandler: BootSkipHandler | null = null
+
+function clearBootSkipListeners() {
+  if (!bootSkipHandler) return
+  window.removeEventListener('keydown', bootSkipHandler)
+  window.removeEventListener('pointerdown', bootSkipHandler)
+  window.removeEventListener('wheel', bootSkipHandler)
+  window.removeEventListener('touchstart', bootSkipHandler)
+  bootSkipHandler = null
+}
+
+/** Jump straight to the finished state (key / click / deep link / reduced motion). */
+export function skipBoot() {
+  if (frame.boot < 1) frame.boot = 1
+  clearBootSkipListeners()
+}
+
+/**
+ * Start the boot sequence: runs once per session (sessionStorage flag), is
+ * skipped for prefers-reduced-motion and for any deep-link hash other than
+ * #intro, and skips instantly on the first key, click, wheel or touch.
+ */
+export function beginBoot() {
+  if (bootStarted) return
+  bootStarted = true
+  if (REDUCED_MOTION) {
+    frame.boot = 1
+    return
+  }
+  let seen = false
+  try {
+    seen = sessionStorage.getItem(BOOT_STORAGE_KEY) === '1'
+  } catch {
+    seen = false
+  }
+  const hash = (window.location.hash || '').replace('#', '').trim()
+  const deepLink = hash !== '' && hash !== 'intro'
+  if (seen || deepLink) {
+    frame.boot = 1
+    try {
+      sessionStorage.setItem(BOOT_STORAGE_KEY, '1')
+    } catch {
+      /* storage unavailable — nothing to persist */
+    }
+    return
+  }
+  frame.boot = 0
+  try {
+    // Mark the session now, so a reload mid-boot does not replay it.
+    sessionStorage.setItem(BOOT_STORAGE_KEY, '1')
+  } catch {
+    /* storage unavailable */
+  }
+  bootSkipHandler = () => skipBoot()
+  window.addEventListener('keydown', bootSkipHandler)
+  window.addEventListener('pointerdown', bootSkipHandler)
+  window.addEventListener('wheel', bootSkipHandler, { passive: true })
+  window.addEventListener('touchstart', bootSkipHandler, { passive: true })
+}
+
+/** Advance boot progress from the render loop (delta in seconds). */
+export function advanceBoot(delta: number) {
+  if (frame.boot >= 1) {
+    clearBootSkipListeners()
+    return
+  }
+  frame.boot = Math.min(1, frame.boot + delta / (BOOT_MS / 1000))
+  if (frame.boot >= 1) {
+    frame.boot = 1
+    clearBootSkipListeners()
+  }
+}
+
 /** Switch tabs: clears the selection and hands the camera back to the rig. */
 export function setTab(tab: number) {
   const t = tab < 0 ? 0 : tab > TAB_COUNT - 1 ? TAB_COUNT - 1 : tab
@@ -78,6 +296,7 @@ export function setTab(tab: number) {
   frame.orbitActive = 0
   frame.focusBlend = 0
   frame.tab = t
+  fx.kick = 1
   emit()
 }
 

@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { frame } from './sceneStore'
+import { REDUCED_MOTION, advanceBoot, frame, fx } from './sceneStore'
 
 /**
  * The single camera controller for the discrete tab system.
@@ -56,6 +56,20 @@ export default function CameraRig() {
     const f = frame
     const k = 1 - Math.pow(0.0015, delta) // frame-rate independent damping
     const pK = Math.min(1, delta * 6)
+
+    // First-load boot sequence: advances once per frame until it reaches 1.
+    advanceBoot(delta)
+
+    // Tab-change pulse: decay the kick once per frame (Effects + fov read it).
+    fx.kick = REDUCED_MOTION ? 0 : Math.max(0, fx.kick - delta * 1.6)
+
+    // A brief FOV lunge — the camera "warps" forward as the new tab lands.
+    const baseFov = 50
+    const wantFov = baseFov + fx.kick * 9
+    if (Math.abs(cam.fov - wantFov) > 0.001) {
+      cam.fov = wantFov
+      cam.updateProjectionMatrix()
+    }
 
     // Smooth the raw pointer for the parallax offset
     f.pointer.x += (f.mouse.x - f.pointer.x) * pK

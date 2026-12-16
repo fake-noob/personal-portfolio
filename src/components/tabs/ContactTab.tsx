@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { Download, Github, Linkedin, Mail, MapPin, Phone } from 'lucide-react'
-import { profile, resumeFiles } from '../../data/resumes'
+import { usePortfolioData } from '../../data/portfolioStore'
 
 /**
  * Tab 4 — Contact. A single floating holographic glass card:
@@ -9,6 +9,7 @@ import { profile, resumeFiles } from '../../data/resumes'
  *    resume download buttons (they drift toward the cursor inside a radius)
  */
 export default function ContactTab() {
+  const { profile, resumeFiles } = usePortfolioData()
   const card = useRef<HTMLDivElement>(null)
   const magnets = useRef<{ el: HTMLElement; cx: number; cy: number }[]>([])
   const MAGNET_RADIUS = 140

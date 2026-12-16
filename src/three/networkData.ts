@@ -1,20 +1,47 @@
+import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
+import {
+  experienceNodeLabels,
+  flatWiring,
+  getPortfolioData,
+  projectNodeLabels,
+  subscribePortfolio,
+  type PortfolioState,
+} from '../data/portfolioStore'
 
 /**
- * The hardcoded multi-head neural network for Tab 1.
+ * The multi-head neural network for Tab 1.
  *
- * Four volumetric columns spaced along X:
- *   1. Core Skills & Tools
- *   2. Highlighted Coursework
- *   3. Applied Experiences   (Output Head A)
- *   4. Projects & Deliverables (Output Head B)
+ * Content — the skills, coursework, experiences, projects and wiring — lives
+ * in `src/data/portfolioStore.ts`. This module builds the *layout* from a
+ * store snapshot: four volumetric columns spaced along X, deterministic
+ * organic scatter inside each column, curved edges, traversal and the derived
+ * lookups the 3D layer and DOM overlays share.
  *
- * Wiring is the exact dependency graph: output nodes point at their
- * prerequisite coursework and skills (and, for Weather Ways, at EdgeFirm).
- * Clicking an output node triggers a reverse traversal over these edges.
+ *   1. Core Skills & Tools      (skill nodes)
+ *   2. Highlighted Coursework   (course nodes)
+ *   3. Applied Experiences      (Output Head A)
+ *   4. Projects & Deliverables  (Output Head B)
+ *
+ * REACTIVITY
+ *   `buildNetworkGraph(state)` is pure: same store content → same graph, so
+ *   the deterministic jitter never reflows on an unrelated re-render.
+ *   A module-level subscription watches the store; when the structural
+ *   signature changes (skills / courses / experiences / projects / wiring) the
+ *   graph is rebuilt once and every subscriber is notified:
+ *
+ *     useNetworkGraph()   React hook (renders the 3D layer + overlays)
+ *     getNetworkGraph()   non-React read (frame loops, event handlers)
+ *
+ *   `columns`, `nodeDefs`, `nodeById`, `edges`, … remain as live exports of the
+ *   current graph for backwards compatibility, but new code should read them
+ *   off the graph object so it re-renders when the graph changes.
  */
 
-/* Deterministic PRNG — organic offsets stay stable across renders. */
+/* ------------------------------------------------------------------ */
+/* Deterministic PRNG — organic offsets stay stable across builds      */
+/* ------------------------------------------------------------------ */
+
 function mulberry32(seed: number) {
   let a = seed
   return () => {
@@ -25,7 +52,8 @@ function mulberry32(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
-const rand = mulberry32(20261024)
+
+const GRAPH_SEED = 20261024
 
 export interface ColumnDef {
   id: 'skills' | 'coursework' | 'experience' | 'projects'
@@ -43,7 +71,8 @@ export interface ColumnDef {
   output: boolean
 }
 
-export const columns: ColumnDef[] = [
+/** Presentation of each of the four columns. Content comes from the store. */
+export const COLUMN_META: Omit<ColumnDef, 'nodes'>[] = [
   {
     id: 'skills',
     title: 'Core Skills & Tools',
@@ -55,19 +84,6 @@ export const columns: ColumnDef[] = [
     zGap: 1.15,
     radius: 0.105,
     output: false,
-    nodes: [
-      'Python', 'PyTorch', 'TensorFlow', 'scikit-learn', 'LangChain',
-      'Sentence Transformers', 'Pinecone', 'BM25', 'DQN', 'RAG',
-      'MLflow', 'Gemini API', 'NumPy', 'Pandas', 'JavaScript',
-      'HTML/CSS', 'React', 'React Router', 'Vite', 'Tailwind',
-      'Flutter', 'GetX', 'Node.js', 'Express', 'C++',
-      'SQL', 'PostgreSQL (Supabase)', 'Prisma', 'REST APIs', 'JWT',
-      'OAuth 2.0', 'AWS CloudWatch', 'Firebase', 'Twilio', 'Git/GitHub',
-      'GitHub Actions', 'VS Code', 'Cursor', 'Claude Code', 'Windsurf',
-      'MS Entra', 'MS Power Apps', 'MS Office', 'MS Excel (Pivot Tables)', 'Clickup',
-      'Trello', 'Figma', 'Agile/Scrum', 'Standups', 'Sprint Planning',
-      'Kaggle', 'Google Colabs', 'Verilog', 'Antigravity', 'Freebuff',
-    ],
   },
   {
     id: 'coursework',
@@ -80,16 +96,6 @@ export const columns: ColumnDef[] = [
     zGap: 1.2,
     radius: 0.11,
     output: false,
-    nodes: [
-      'Statistics', 'Linear Algebra', 'Calculus', 'Discrete Math',
-      'Numerical Analysis', 'Statistical Inference', 'OOP', 'DSA',
-      'Computer Architecture and Assembly Language', 'Operating Systems',
-      'Database Systems', 'Digital Logic and Circuit Design',
-      'TOA (Theory of Automata)', 'Machine Learning', 'AI',
-      'NLP with Deep Learning', 'Web-Based App Dev', 'Software Engineering',
-      'Cloud Computing', 'Computer Networking', 'HCI',
-      'Electricity Magnetism and Waves',
-    ],
   },
   {
     id: 'experience',
@@ -102,7 +108,6 @@ export const columns: ColumnDef[] = [
     zGap: 0,
     radius: 0.26,
     output: true,
-    nodes: ['EdgeFirm Intern', 'IBAGrads Instructor', 'Enigma Module Head'],
   },
   {
     id: 'projects',
@@ -115,66 +120,8 @@ export const columns: ColumnDef[] = [
     zGap: 1.5,
     radius: 0.26,
     output: true,
-    nodes: [
-      'Weather Ways',
-      'Multi-Agent Path Finding (MAPF)',
-      'Hybrid RAG System',
-      'PantryPal',
-      'AcademIQ',
-      'S4 Galaxy Classifier',
-    ],
   },
 ]
-
-/* ------------------------------------------------------------------ */
-/* Wiring — exact reverse-traversal dependency graph                   */
-/* ------------------------------------------------------------------ */
-
-/** Aliases so the wiring names resolve onto the canonical node ids. */
-const ALIAS: Record<string, string> = {
-  PostgreSQL: 'PostgreSQL (Supabase)',
-}
-
-/** source (output node) → its direct prerequisites */
-export const wiring: Record<string, string[]> = {
-  'Weather Ways': [
-    'Flutter', 'Node.js', 'Prisma', 'Gemini API', 'AWS CloudWatch',
-    'Firebase', 'OAuth 2.0', 'Twilio', 'GitHub Actions',
-    'Software Engineering', 'Cloud Computing', 'Web-Based App Dev',
-    'EdgeFirm Intern',
-  ],
-  'Multi-Agent Path Finding (MAPF)': [
-    'Python', 'PyTorch', 'DQN', 'Google Colabs',
-    'AI', 'DSA', 'OOP', 'Linear Algebra',
-  ],
-  'Hybrid RAG System': [
-    'Python', 'LangChain', 'Pinecone', 'Sentence Transformers', 'BM25',
-    'RAG', 'Kaggle',
-    'NLP with Deep Learning', 'Machine Learning', 'Statistical Inference',
-  ],
-  PantryPal: [
-    'React', 'Node.js', 'Express', 'PostgreSQL', 'REST APIs', 'JWT',
-    'Agile/Scrum', 'Windsurf',
-    'Database Systems', 'Web-Based App Dev', 'Software Engineering',
-  ],
-  AcademIQ: [
-    'JavaScript', 'Node.js', 'SQL', 'Agile/Scrum', 'Figma', 'Cursor',
-    'HCI', 'Software Engineering', 'Database Systems',
-  ],
-  'S4 Galaxy Classifier': [
-    'C++', 'Python', 'Verilog', 'PyTorch',
-    'Computer Architecture and Assembly Language', 'Digital Logic and Circuit Design',
-  ],
-  'IBAGrads Instructor': [
-    'MS Excel (Pivot Tables)', 'MS Office',
-    'Calculus', 'Statistics', 'Linear Algebra', 'Discrete Math',
-  ],
-  'Enigma Module Head': ['Trello', 'Standups', 'Sprint Planning', 'Agile/Scrum'],
-}
-
-/* ------------------------------------------------------------------ */
-/* Layout — volumetric node positions (X column, organic Y/Z offsets)  */
-/* ------------------------------------------------------------------ */
 
 export interface NetworkNodeDef {
   id: string
@@ -185,58 +132,6 @@ export interface NetworkNodeDef {
   output: boolean
 }
 
-function resolve(name: string): string {
-  return ALIAS[name] ?? name
-}
-
-export const nodeDefs: NetworkNodeDef[] = []
-export const nodeById = new Map<string, NetworkNodeDef>()
-
-columns.forEach((col, ci) => {
-  const n = col.nodes.length
-  col.nodes.forEach((rawName, i) => {
-    /* Layout:
-       - input/hidden columns: a volumetric slab (rows × Z slices)
-       - output columns: a single zigzag column — every node gets its own Y
-         row (no two output nodes ever stack behind each other on screen)
-         while alternating Z keeps the column genuinely 3D. */
-    const id = resolve(rawName)
-    const output = col.output
-    const row = output ? i : Math.floor(i / col.zCols)
-    const zi = i % col.zCols
-    const rows = output ? n : Math.ceil(n / col.zCols)
-    const zSpread = output ? (col.zGap || 0.9) * 0.6 : col.zGap
-    const pos = new THREE.Vector3(
-      col.x + (rand() - 0.5) * 1.3, // loose X scatter inside the layer
-      (row - (rows - 1) / 2) * col.rowGap + (rand() - 0.5) * 0.62, // organic Y
-      (output
-        ? (i % 2 === 0 ? -1 : 1) * zSpread
-        : (zi - (col.zCols - 1) / 2) * zSpread) +
-        (rand() - 0.5) * 0.8, // organic Z
-    )
-    const def: NetworkNodeDef = {
-      id,
-      col: ci,
-      pos,
-      radius: col.radius,
-      color: col.color,
-      output: col.output,
-    }
-    nodeDefs.push(def)
-    nodeById.set(id, def)
-  })
-})
-
-/** Top of each column — where the billboard heading floats. */
-export const columnTop: number[] = columns.map((col, ci) => {
-  const tops = nodeDefs.filter((n) => n.col === ci).map((n) => n.pos.y)
-  return Math.max(...tops)
-})
-
-/* ------------------------------------------------------------------ */
-/* Edges                                                               */
-/* ------------------------------------------------------------------ */
-
 export interface EdgeDef {
   from: string
   to: string
@@ -245,65 +140,222 @@ export interface EdgeDef {
   color: THREE.Color
 }
 
-export const edges: EdgeDef[] = []
-
-for (const [from, targets] of Object.entries(wiring)) {
-  const src = nodeById.get(from)
-  if (!src) continue
-  for (const rawTo of targets) {
-    const dst = nodeById.get(resolve(rawTo))
-    if (!dst) continue
-    // Blend source → target column colour so wires read as flow direction.
-    const c = new THREE.Color(src.color).lerp(new THREE.Color(dst.color), 0.5)
-    edges.push({ from, to: dst.id, a: src.pos, b: dst.pos, color: c })
-  }
-}
-
-export const edgePositions = new Float32Array(
-  edges.flatMap((e) => [e.a.x, e.a.y, e.a.z, e.b.x, e.b.y, e.b.z]),
-)
-
-/** Direct prerequisites of each node (outgoing edges). */
-export const outgoing: Record<string, string[]> = {}
-for (const e of edges) (outgoing[e.from] ??= []).push(e.to)
-
 export interface Traversal {
   nodes: Set<string>
   edges: Set<number>
+  /** hop distance from the clicked head — drives the backprop pulse delay */
+  depth: Map<string, number>
 }
 
+/** Everything the 3D layer, the camera rig and the DOM overlays need. */
+export interface NetworkGraph {
+  /** structural key — two states with the same key lay out identically */
+  signature: string
+  columns: ColumnDef[]
+  nodeDefs: NetworkNodeDef[]
+  nodeById: Map<string, NetworkNodeDef>
+  /** top of each column — where the billboard heading floats */
+  columnTop: number[]
+  edges: EdgeDef[]
+  edgePositions: Float32Array
+  /** direct prerequisites of each node (outgoing edges) */
+  outgoing: Record<string, string[]>
+  /** source label → prerequisite labels (flattened from the store) */
+  wiring: Record<string, string[]>
+  /** store project id → its network node id */
+  projectNodeId: Record<string, string>
+  /** store experience id → its network node id */
+  roleNodeId: Record<string, string>
+  /** output-column ids (the clickable raycast targets) */
+  outputNodeIds: Set<string>
+  /** ids of nodes that carry a wiring entry */
+  wiredSources: Set<string>
+}
+
+/* ------------------------------------------------------------------ */
+/* Structural signature                                                */
+/* ------------------------------------------------------------------ */
+
 /**
- * Reverse traversal: from a clicked output node, walk every outgoing edge
- * and collect all reachable prerequisite nodes + the edges that light up.
+ * Changes exactly when the graph would lay out differently. Certifications and
+ * the profile are deliberately excluded: editing them must not rebuild the
+ * network geometry.
  */
-export function traverse(startId: string): Traversal {
+export function graphSignature(s: PortfolioState): string {
+  const wiring = Object.keys(s.wiring)
+    .sort()
+    .map((k) => {
+      const w = s.wiring[k]
+      return `${k}|${w.skills.join(',')}|${w.courses.join(',')}|${w.experiences.join(',')}`
+    })
+    .join('\u0001')
+  return [
+    s.skills.map((x) => x.name).join('\u0001'),
+    s.courses.map((x) => x.name).join('\u0001'),
+    s.experiences.map((x) => `${x.id}:${x.networkLabel}`).join('\u0001'),
+    s.projects.map((x) => `${x.id}:${x.networkLabel ?? x.title}`).join('\u0001'),
+    wiring,
+  ].join('\u0002')
+}
+
+/* ------------------------------------------------------------------ */
+/* Graph builder — pure function of the store state                    */
+/* ------------------------------------------------------------------ */
+
+export function buildNetworkGraph(state: PortfolioState): NetworkGraph {
+  /* A fresh PRNG per build: the same content always yields the same layout,
+     and a content change reflows deterministically instead of accumulating
+     random drift across rebuilds. */
+  const rand = mulberry32(GRAPH_SEED)
+
+  const projectNodeId = projectNodeLabels(state)
+  const roleNodeId = experienceNodeLabels(state)
+
+  const columnNodes: Record<ColumnDef['id'], string[]> = {
+    skills: state.skills.map((s) => s.name),
+    coursework: state.courses.map((c) => c.name),
+    experience: state.experiences.map((e) => e.networkLabel),
+    projects: state.projects.map((p) => p.networkLabel ?? p.title),
+  }
+
+  const columns: ColumnDef[] = COLUMN_META.map((meta) => ({
+    ...meta,
+    nodes: columnNodes[meta.id].filter((n, i, all) => all.indexOf(n) === i),
+  }))
+
+  const wiring = flatWiring(state)
+
+  /* ---- node positions ---- */
+  const nodeDefs: NetworkNodeDef[] = []
+  const nodeById = new Map<string, NetworkNodeDef>()
+
+  columns.forEach((col, ci) => {
+    const n = col.nodes.length
+    col.nodes.forEach((id, i) => {
+      /* Layout:
+         - input/hidden columns: a volumetric slab (rows × Z slices)
+         - output columns: a single zigzag column — every node gets its own Y
+           row (no two output nodes ever stack behind each other on screen)
+           while alternating Z keeps the column genuinely 3D. */
+      const output = col.output
+      const row = output ? i : Math.floor(i / col.zCols)
+      const zi = i % col.zCols
+      const rows = output
+        ? n
+        : Math.ceil(n / col.zCols)
+      const zSpread = output ? (col.zGap || 0.9) * 0.6 : col.zGap
+      const pos = new THREE.Vector3(
+        col.x + (rand() - 0.5) * 1.3, // loose X scatter inside the layer
+        (row - (rows - 1) / 2) * col.rowGap + (rand() - 0.5) * 0.62, // organic Y
+        (output
+          ? (i % 2 === 0 ? -1 : 1) * zSpread
+          : (zi - (col.zCols - 1) / 2) * zSpread) + (rand() - 0.5) * 0.8, // organic Z
+      )
+      // A duplicated label (two skills with the same name) would collide in
+      // the lookup map, so later duplicates get a suffixed id.
+      let nodeId = id
+      let dup = 2
+      while (nodeById.has(nodeId)) nodeId = `${id} #${dup++}`
+
+      const def: NetworkNodeDef = {
+        id: nodeId,
+        col: ci,
+        pos,
+        radius: col.radius,
+        color: col.color,
+        output,
+      }
+      nodeDefs.push(def)
+      nodeById.set(nodeId, def)
+    })
+  })
+
+  const columnTop: number[] = columns.map((_, ci) => {
+    const tops = nodeDefs.filter((n) => n.col === ci).map((n) => n.pos.y)
+    return tops.length ? Math.max(...tops) : 0
+  })
+
+  /* ---- edges ---- */
+  const edges: EdgeDef[] = []
+  for (const [from, targets] of Object.entries(wiring)) {
+    const src = nodeById.get(from)
+    if (!src) continue
+    for (const rawTo of targets) {
+      const dst = nodeById.get(rawTo)
+      if (!dst) continue
+      // Blend source → target column colour so wires read as flow direction.
+      const c = new THREE.Color(src.color).lerp(new THREE.Color(dst.color), 0.5)
+      edges.push({ from, to: dst.id, a: src.pos, b: dst.pos, color: c })
+    }
+  }
+
+  const edgePositions = new Float32Array(
+    edges.flatMap((e) => [e.a.x, e.a.y, e.a.z, e.b.x, e.b.y, e.b.z]),
+  )
+
+  const outgoing: Record<string, string[]> = {}
+  for (const e of edges) (outgoing[e.from] ??= []).push(e.to)
+
+  /* ---- hub size: how many outputs depend on a node ---- */
+  const dependents = new Map<string, number>()
+  for (const e of edges) dependents.set(e.to, (dependents.get(e.to) ?? 0) + 1)
+
+  for (const def of nodeDefs) {
+    if (def.output) continue
+    const d = dependents.get(def.id) ?? 0
+    // Python / Node.js / Software Engineering become visibly important hubs.
+    def.radius *= 1 + Math.min(0.75, Math.log1p(d) * 0.24)
+  }
+
+  return {
+    signature: graphSignature(state),
+    columns,
+    nodeDefs,
+    nodeById,
+    columnTop,
+    edges,
+    edgePositions,
+    outgoing,
+    wiring,
+    projectNodeId,
+    roleNodeId,
+    outputNodeIds: new Set(nodeDefs.filter((n) => n.output).map((n) => n.id)),
+    wiredSources: new Set(Object.keys(wiring)),
+  }
+}
+
+/** Reverse traversal: from a clicked output head, walk every outgoing edge. */
+export function traverse(
+  startId: string,
+  graph: NetworkGraph = getNetworkGraph(),
+): Traversal {
   const nodes = new Set<string>([startId])
+  const depth = new Map<string, number>([[startId, 0]])
   const edgeIdx = new Set<number>()
   const queue = [startId]
+  const { edges } = graph
   while (queue.length) {
-    const cur = queue.pop()!
+    const cur = queue.shift()!
+    const d = depth.get(cur) ?? 0
     edges.forEach((e, i) => {
       if (e.from !== cur || edgeIdx.has(i)) return
       edgeIdx.add(i)
       if (!nodes.has(e.to)) {
         nodes.add(e.to)
+        depth.set(e.to, d + 1)
         queue.push(e.to)
       }
     })
   }
-  return { nodes, edges: edgeIdx }
+  return { nodes, edges: edgeIdx, depth }
 }
 
-/* Output-column ids (the clickable raycast targets). */
-export const outputNodeIds = new Set(
-  nodeDefs.filter((n) => n.output).map((n) => n.id),
-)
+/* ------------------------------------------------------------------ */
+/* Ambient dust — independent of content, built once                   */
+/* ------------------------------------------------------------------ */
 
-/* Ids of nodes that carry a wiring entry (reverse lookup for extras). */
-export const wiredSources = new Set(Object.keys(wiring))
-
-/** Ambient dust field around the network. */
-export const dustPositions = (() => {
+export const dustPositions: Float32Array = (() => {
+  const rand = mulberry32(GRAPH_SEED ^ 0x9e3779b9)
   const arr = new Float32Array(260 * 3)
   for (let i = 0; i < 260; i++) {
     arr[i * 3] = (rand() - 0.5) * 26
@@ -312,3 +364,80 @@ export const dustPositions = (() => {
   }
   return arr
 })()
+
+/* ------------------------------------------------------------------ */
+/* Store subscription + React binding                                  */
+/* ------------------------------------------------------------------ */
+
+type GraphListener = () => void
+
+let current: NetworkGraph | null = null
+const graphListeners = new Set<GraphListener>()
+
+function onStoreChange() {
+  const state = getPortfolioData()
+  const next = graphSignature(state)
+  if (current && next === current.signature) return // nothing structural moved
+  current = buildNetworkGraph(state)
+  syncLegacy(current)
+  graphListeners.forEach((l) => l())
+}
+
+/** The graph for the current store state (built lazily, rebuilt on change). */
+export function getNetworkGraph(): NetworkGraph {
+  if (!current) {
+    current = buildNetworkGraph(getPortfolioData())
+    syncLegacy(current)
+    subscribePortfolio(onStoreChange)
+  }
+  return current
+}
+
+export function subscribeNetworkGraph(listener: GraphListener): () => void {
+  getNetworkGraph() // ensure the store subscription exists
+  graphListeners.add(listener)
+  return () => {
+    graphListeners.delete(listener)
+  }
+}
+
+/** React binding — re-renders exactly when the graph is rebuilt. */
+export function useNetworkGraph(): NetworkGraph {
+  return useSyncExternalStore(subscribeNetworkGraph, getNetworkGraph, getNetworkGraph)
+}
+
+/* ------------------------------------------------------------------ */
+/* Legacy live exports (current graph) — kept so existing imports work  */
+/* ------------------------------------------------------------------ */
+
+export let columns: ColumnDef[]
+export let nodeDefs: NetworkNodeDef[]
+export let nodeById: Map<string, NetworkNodeDef>
+export let columnTop: number[]
+export let edges: EdgeDef[]
+export let edgePositions: Float32Array
+export let outgoing: Record<string, string[]>
+export let wiring: Record<string, string[]>
+export let projectNodeId: Record<string, string>
+export let roleNodeId: Record<string, string>
+export let outputNodeIds: Set<string>
+export let wiredSources: Set<string>
+
+function syncLegacy(g: NetworkGraph) {
+  columns = g.columns
+  nodeDefs = g.nodeDefs
+  nodeById = g.nodeById
+  columnTop = g.columnTop
+  edges = g.edges
+  edgePositions = g.edgePositions
+  outgoing = g.outgoing
+  wiring = g.wiring
+  projectNodeId = g.projectNodeId
+  roleNodeId = g.roleNodeId
+  outputNodeIds = g.outputNodeIds
+  wiredSources = g.wiredSources
+}
+
+/* Build immediately so the legacy exports are populated for any module that
+   reads them at import time (they are reassigned on every rebuild). */
+getNetworkGraph()
