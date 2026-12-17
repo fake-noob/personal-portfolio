@@ -2,13 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tungsten & Bone — the one palette. Amber is the only light source. */
 :root {
-  --background: #000000;
-  --background-end: #020813;
-  --accent: #0096b4;
-  --accent-rgb: 0, 150, 180;
+  --bg-0: #0b0907;
+  --bg-1: #14100c;
+  --bone: #e9e2d3;
+  --amber: #d9a15b;
+  --oxide: #a4492f;
+  --verdigris: #5f8f84;
+  --slate: #8a9aa6;
+
+  --bg-0-rgb: 11, 9, 7;
+  --bg-1-rgb: 20, 16, 12;
+  --bone-rgb: 233, 226, 211;
+  --amber-rgb: 217, 161, 91;
+  --oxide-rgb: 164, 73, 47;
+  --verdigris-rgb: 95, 143, 132;
+  --slate-rgb: 138, 154, 166;
+
+  --background: var(--bg-0);
+  --background-end: var(--bg-1);
+  --accent: var(--amber);
+  --accent-rgb: var(--amber-rgb);
   --accent-transition: 700ms cubic-bezier(0.22, 1, 0.36, 1);
-  --card-bg: rgba(0, 150, 180, 0.15);
+  --card-bg: rgba(var(--amber-rgb), 0.08);
 }
 
 html {
@@ -19,7 +36,7 @@ html {
 }
 
 body {
-  @apply bg-ink text-zinc-200 font-mono antialiased;
+  @apply bg-bg text-bone font-mono antialiased;
   height: 100%;
   overflow: hidden;
   /* the WebGL canvas sits behind everything */
@@ -35,15 +52,16 @@ body {
 
 ::selection {
   background: rgb(var(--accent-rgb) / 0.35);
-  color: #fafafa;
+  color: var(--bone);
 }
 
-/* Typography: Outfit for headings, JetBrains Mono for everything else */
+/* Typography: Instrument Serif (Fraunces fallback) for headings,
+   JetBrains Mono for everything else */
 h1,
 h2,
 h3,
 .font-display {
-  font-family: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Instrument Serif', 'Fraunces', ui-serif, Georgia, serif;
 }
 
 /* Scrollbar */
@@ -51,24 +69,25 @@ h3,
   width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #09090b;
+  background: var(--bg-0);
 }
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: rgb(var(--bone-rgb) / 0.16);
   border-radius: 8px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgb(var(--accent-rgb) / 0.6);
 }
 
-/* Glassmorphism card — muted teal rgba(0,150,180,0.15) with a heavy blur.
-   Defined before the accent utilities so .accent-border can opt a card into
-   the accent hairline. */
+/* Smoked glass — dark warm glass with an amber hairline and a faint top
+   highlight. Defined before the accent utilities so .accent-border can opt a
+   card into the accent hairline. */
 .glass {
-  border: 1px solid rgba(0, 150, 180, 0.22);
-  background-color: rgba(0, 150, 180, 0.15);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(217, 161, 91, 0.16);
+  background-color: rgba(20, 16, 12, 0.55);
+  backdrop-filter: blur(18px) saturate(110%);
+  -webkit-backdrop-filter: blur(18px) saturate(110%);
+  box-shadow: inset 0 1px 0 rgba(233, 226, 211, 0.06);
 }
 
 /* Accent-aware utilities — transition handled by the CSS variable swap */
@@ -76,13 +95,10 @@ h3,
   color: var(--accent);
   transition: color var(--accent-transition);
 }
-/* Solid accent — used where dark text (text-ink) sits on top, e.g. the
-   primary CTA, the active persona pill and badges. */
 .accent-bg {
   background-color: var(--accent);
   transition: background-color var(--accent-transition);
 }
-/* Translucent teal tint for decorative fills that never carry text. */
 .accent-tint {
   background-color: var(--card-bg);
   transition: background-color var(--accent-transition);
@@ -125,17 +141,17 @@ h3,
 .cert-card {
   --lit: 0;
   transform: translateY(calc(var(--lit) * -7px)) scale(calc(0.985 + var(--lit) * 0.015));
-  border-color: rgba(0, 150, 180, calc(0.12 + var(--lit) * 0.5));
+  border-color: rgba(var(--amber-rgb), calc(0.12 + var(--lit) * 0.5));
   box-shadow:
-    0 0 calc(var(--lit) * 38px) rgba(0, 170, 200, calc(var(--lit) * 0.32)),
-    inset 0 1px 0 rgba(255, 255, 255, calc(0.04 + var(--lit) * 0.14));
+    0 0 calc(var(--lit) * 38px) rgba(var(--amber-rgb), calc(var(--lit) * 0.32)),
+    inset 0 1px 0 rgba(var(--bone-rgb), calc(0.04 + var(--lit) * 0.14));
   transition:
     border-color 120ms linear,
     box-shadow 160ms linear;
   background-image: linear-gradient(
     108deg,
     transparent 34%,
-    rgba(226, 250, 255, calc(var(--lit) * 0.16)) 50%,
+    rgba(var(--bone-rgb), calc(var(--lit) * 0.16)) 50%,
     transparent 66%
   );
   background-size: 220% 100%;
@@ -148,12 +164,12 @@ h3,
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(0, 150, 180, 0.35) 18%,
-    rgba(120, 225, 245, 0.5) 50%,
-    rgba(0, 150, 180, 0.35) 82%,
+    rgba(var(--amber-rgb), 0.35) 18%,
+    rgba(var(--bone-rgb), 0.42) 50%,
+    rgba(var(--amber-rgb), 0.35) 82%,
     transparent
   );
-  box-shadow: 0 0 18px rgba(0, 150, 180, 0.35);
+  box-shadow: 0 0 18px rgba(var(--amber-rgb), 0.35);
 }
 
 /* Spotlight hover for bento cards */
@@ -179,6 +195,76 @@ h3,
   opacity: 1;
 }
 
+/* Shutter transition — 6-blade iris over the tab swap (Task 7).
+   Closes in 180 ms, content swaps at full close, opens in 260 ms. */
+.shutter-root {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+}
+.shutter-blade {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 300vmax;
+  height: 300vmax;
+  margin: -150vmax 0 0 -150vmax;
+  clip-path: polygon(50% 50%, 100% 0, 100% 100%);
+  background: linear-gradient(90deg, rgba(var(--amber-rgb), 0.1), var(--bg-0) 24%);
+  will-change: transform;
+}
+.shutter-blade[data-phase='closing'] {
+  animation: shutter-close 180ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.shutter-blade[data-phase='opening'] {
+  animation: shutter-open 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.shutter-fade {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-0);
+}
+.shutter-fade[data-phase='closing'] {
+  animation: shutter-fade-close 110ms ease-in both;
+}
+.shutter-fade[data-phase='opening'] {
+  animation: shutter-fade-open 140ms ease-out both;
+}
+.shutter-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: shutter-flash 420ms steps(8) both;
+}
+@keyframes shutter-close {
+  from { transform: rotate(var(--rot)) translateX(150vmax); }
+  to { transform: rotate(var(--rot)) translateX(0); }
+}
+@keyframes shutter-open {
+  from { transform: rotate(var(--rot)) translateX(0); }
+  to { transform: rotate(var(--rot)) translateX(150vmax); }
+}
+@keyframes shutter-fade-close {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes shutter-fade-open {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes shutter-flash {
+  0% { opacity: 0; }
+  20% { opacity: 0.14; }
+  45% { opacity: 0.03; }
+  60% { opacity: 0.1; }
+  100% { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -189,5 +275,8 @@ h3,
   .animate-marquee,
   .animate-marquee-reverse {
     animation: none !important;
+  }
+  .shutter-root {
+    display: none;
   }
 }

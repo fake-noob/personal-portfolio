@@ -79,7 +79,7 @@ export default function ExperienceTab() {
       <div className="mx-auto flex w-full max-w-5xl gap-5 sm:gap-8">
         {/* timeline rail */}
         <div className="pointer-events-auto flex w-[132px] shrink-0 flex-col justify-center gap-1 sm:w-[176px]">
-          <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.32em] text-teal-300/70">
+          <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.32em] text-amber/70">
             <ScrambleText text={KICKER} delay={40} ms={650} />
           </p>
           {/* Scrolls on its own when the store grows past what fits. */}
@@ -87,7 +87,7 @@ export default function ExperienceTab() {
             data-scroll
             className="relative flex max-h-[52vh] flex-col gap-1 overflow-y-auto pr-1 [scrollbar-width:thin]"
           >
-            <span className="absolute left-[7px] top-3 bottom-3 w-px bg-gradient-to-b from-teal-400/40 via-white/10 to-transparent" />
+            <span className="absolute left-[7px] top-3 bottom-3 w-px bg-gradient-to-b from-amber/40 via-white/10 to-transparent" />
             {experience.map((r, i) => {
               const on = i === index
               return (
@@ -101,12 +101,12 @@ export default function ExperienceTab() {
                   <span
                     className={`relative z-10 mt-[5px] h-[15px] w-[15px] shrink-0 rounded-full border transition-all duration-300 ${
                       on
-                        ? 'border-teal-300/80 bg-teal-400/30 shadow-[0_0_14px_rgba(0,180,210,0.55)]'
-                        : 'border-white/20 bg-[#050b16] group-hover:border-white/40'
+                        ? 'border-amber/80 bg-amber/25 shadow-[0_0_14px_rgba(217,161,91,0.55)]'
+                        : 'border-white/20 bg-bg group-hover:border-white/40'
                     }`}
                   >
                     {on && (
-                      <span className="absolute inset-[3px] rounded-full bg-teal-200/90" />
+                      <span className="absolute inset-[3px] rounded-full bg-amber/90" />
                     )}
                   </span>
                   <span className="min-w-0">
@@ -132,7 +132,7 @@ export default function ExperienceTab() {
               aria-label="Previous role"
               disabled={index === 0}
               onClick={() => setActive(index - 1)}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 text-zinc-400 transition-colors hover:border-teal-300/50 hover:text-teal-200 disabled:opacity-25"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 text-zinc-400 transition-colors hover:border-amber/50 hover:text-amber disabled:opacity-25"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
@@ -141,7 +141,7 @@ export default function ExperienceTab() {
               aria-label="Next role"
               disabled={index === experience.length - 1}
               onClick={() => setActive(Math.min(experience.length - 1, index + 1))}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 text-zinc-400 transition-colors hover:border-teal-300/50 hover:text-teal-200 disabled:opacity-25"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 text-zinc-400 transition-colors hover:border-amber/50 hover:text-amber disabled:opacity-25"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
@@ -164,7 +164,7 @@ export default function ExperienceTab() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="text-balance break-words text-lg font-semibold leading-snug text-zinc-50 sm:text-2xl">
+                  <h2 className="text-balance break-words text-lg font-semibold leading-snug text-bone sm:text-2xl">
                     {role.title}
                   </h2>
                   <p className="mt-1 break-words text-sm font-medium accent-text">{role.org}</p>
@@ -187,7 +187,7 @@ export default function ExperienceTab() {
                 <div className="mt-4 grid grid-cols-3 gap-2 border-y border-white/10 py-3">
                   {stats.map((s) => (
                     <div key={s.l}>
-                      <p className="font-display text-lg font-semibold leading-none text-teal-100 sm:text-2xl">
+                      <p className="font-display text-lg font-semibold leading-none text-bone sm:text-2xl">
                         {s.k}
                       </p>
                       <p className="mt-1 font-mono text-[9px] uppercase leading-tight tracking-[0.12em] text-zinc-500">

@@ -172,8 +172,8 @@ export const personas: Persona[] = [
     id: 'aiml',
     label: 'AI / ML',
     shortLabel: 'AI/ML',
-    accent: '#0096b4',
-    accentRgb: '0, 150, 180',
+    accent: '#d9a15b',
+    accentRgb: '217, 161, 91',
     headline: 'AI/ML Engineer',
     typewriterPhrases: [
       'Deep Q-Networks.',
@@ -188,8 +188,8 @@ export const personas: Persona[] = [
     id: 'swe',
     label: 'Software Engineering',
     shortLabel: 'SWE',
-    accent: '#4577c9',
-    accentRgb: '69, 119, 201',
+    accent: '#5f8f84',
+    accentRgb: '95, 143, 132',
     headline: 'Software Engineer',
     typewriterPhrases: [
       '40+ REST endpoints.',
@@ -204,8 +204,8 @@ export const personas: Persona[] = [
     id: 'pm',
     label: 'Product Management',
     shortLabel: 'PM',
-    accent: '#a8946b',
-    accentRgb: '168, 148, 107',
+    accent: '#a4492f',
+    accentRgb: '164, 73, 47',
     headline: 'Product Manager',
     typewriterPhrases: [
       'user surveys → specs.',

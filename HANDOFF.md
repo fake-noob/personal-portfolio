@@ -167,6 +167,26 @@ Four phases, all implemented and verified in headless Chrome (details in §3.23 
 - **Phase C — boot sequence.** `sceneStore.ts` holds boot state (`beginBoot`, `skipBoot`, `advanceBoot`, `BOOT_MS = 2200`, session key `ahzam_boot_seen`). `BootSequence.tsx` draws a hairline boot overlay that runs 0 → 1 once per session; any key, click/wheel or deep link skips it (except `#intro`), and `prefers-reduced-motion` skips it entirely. Choreography: hairline → column layer ramps → intro glass card. `useScramble.tsx` (renamed from `useScramble.ts`, because it exports a component too) provides `useScramble(text, delay, ms)` and `ScrambleText`. `ScrambleText` renders the real text invisibly in flow and puts the scrambled glyphs in an absolutely positioned overlay, so proportional Outfit text never changes width (no layout shift); it carries the real text in `aria-label`, and runs once per mount/text change. Used for the intro name, the tab kickers and the network tab's traversal read-out names only.
 - **Phase D — particle portrait.** `utils/portraitPoints.ts` samples `profile.photo` offscreen at 256 px into ~30,000 luminance-weighted points with the photo's own colours. `components/ParticlePortrait.tsx` draws them in a dedicated small transparent canvas sized 2.2× the portrait slot and centred over it, inside the glass card — the card's `backdrop-filter: blur(24px)` would blur points drawn in the main canvas behind it. Hover scatters the points around the pointer with curl noise and a springy reform when the pointer leaves; leaving the intro tab disperses them toward the network dust and returning reforms them. Fallbacks: `prefers-reduced-motion`, quality `low`, or an image/context error render the plain `<img>` inside the same teal frame + glow. A new `profile.photo` re-samples; the photo stays the single source of truth. The card/glow styling is unchanged.
 
+### 1.15 Follow-up: Task 7 — The Darkroom (Tungsten & Bone + shutter)
+
+The teal/navy palette is retired. Tokens (`--bg-0 #0b0907`, `--bg-1 #14100c`, `--bone #e9e2d3`, `--amber #d9a15b`, `--oxide #a4492f`, `--verdigris #5f8f84`, `--slate #8a9aa6`) live in `index.css` and as Tailwind colours `bg/bg-1/bone/amber/oxide/verdigris/slate`; amber is the only light-source colour. Headings use Instrument Serif with Fraunces fallback (JetBrains Mono body). `.glass` is smoked glass: `rgba(20,16,12,0.55)`, `blur(18px) saturate(110%)`, amber hairline `rgba(217,161,91,0.16)`, inner top highlight. FluidBackground is a warm ink gradient with low-intensity amber/verdigris wisps; network columns are bone/amber/oxide/verdigris; lights are warm tungsten (`#ffd9a8` family); the interrogation bulb is `#ffcf8a` with intensity varying 0.85–1.1 by local hour (no colour shift); the torch halo, shelf and card light are amber; bloom threshold is 0.64/0.6. Zero old teal/blue literals remain in `src`.
+
+Tab changes now use a shutter (Phase B, `App.tsx` + `index.css`): a fixed `pointer-events-none` 6-blade clip-path iris closes in 180 ms, the tab swaps and hash updates at full close, then the iris opens in 260 ms with a faint grain flash. Navigation input is unblocked at the swap (closing phase only, never >450 ms). `fx.kick` FOV lunge is halved (4.5), chromatic aberration spike is near zero (0.0006/0.0004), and bloom does one brief exposure dip instead of a flare. Reduced motion swaps instantly (no iris); quality `low` uses a simple fade (110/140 ms). The old framer-motion blur/scale tab transition is removed.
+
+### 1.16 Follow-up: Task 8 — force-directed constellation, hidden edges, graph search, recruiter mode
+
+**Phase A — layout.** New `src/three/forceLayout.ts`: deterministic 3D force-directed layout over the real wiring (springs on edges, repulsion between all pairs, weak gravity to origin, weak per-kind radial bias: projects/roles on the outer shell, heavily-used skills/hubs near the core). Seeded `mulberry32` initial positions (spherical Fibonacci for outputs), 300 iterations synchronously (~65–86 ms for 86 nodes, well under the 400 ms budget), cached by `graphSignature()` in memory + `sessionStorage` (`ahzam_force_layout_v3:<signature>`, ring of 3). Column X constants and the "one Y row per head" rule are gone. Output heads get a minimum-separation pass in 3D (`4.2`) and in the screen plane XY (`3.4`, because the default camera looks down −Z and depth alone would stack heads on a phone). Incremental rebuilds: existing nodes stay fixed at their cached positions, new nodes seed near their wired neighbours / kind centroid and relax for 140 local iterations; separation passes move only new nodes, so existing nodes move 0 units (fixes open item #10). **Billboard headings were dropped** (allowed by the brief): four kind centroids sit near the origin in a force layout and would collide; kind identity now comes from the legend, the head index, per-node hover labels and lit output chips.
+
+**Phase B — look.** Nodes are points of light: a flat `MeshBasicMaterial` core (tone-mapped off, brightness pushed past 1 for bloom) plus an additive canvas radial-gradient sprite halo; no glossy sphere. Projects and roles are larger suns with a slow corona sprite; hub radius scaling is unchanged. Edges are hidden by default. Idle shows only slow ambient comets on ~10% of edges, drawing a faint line under the comet head. Hover reveals the hovered node's wires (full reverse traversal for outputs, direct edges for skills/courses) and takes precedence while hovering, even over an active selection; selection / search / recruiter reveal the lit subgraph's wires fully. Unrelated nodes stay at the 0.1 opacity rule; unrelated wires keep only the dimmed ambient comet. `CursorLight` proximity response is kept. Reduced motion freezes comet time, node/corona pulses, the bulb swing and auto-rotation, snaps the camera instead of gliding, and skips the search tween.
+
+**Phase C — search.** Tab 1 has a search/command field bottom-centre (`pointer-events-auto`). Autocomplete comes from store skills and courses. Typing lights every project/role that depends on the active suggestion (`outputsDependingOn` + `unionTraversal`) and flies the camera to frame the lit set (bounding sphere of highlighted node ids). Enter cycles results, Esc clears; leaving tab 1 clears the highlight. `App.tsx` ignores arrow keys while an input/textarea is focused and clears the highlight on Escape.
+
+**Phase D — recruiter mode.** A small "recruiter mode" button on tab 1 opens a panel with a job-description textarea. `matchJobDescription(text, state)` in `autoMatch.ts` scores skills/courses by mention + the alias table, then ranks projects/roles by overlap (roles inherit prerequisites from projects wired through them). The panel shows matched chips and a ranked list (`Fit: PantryPal 7/11 skills matched`) with matched and missing items. The matched skills/courses and ranked outputs are lit in the graph. Pure client-side: 0 network requests during matching.
+
+Verified in headless Chrome (details in §9): 86 nodes / 67 edges unchanged; cold layout 60–86 ms, cached ~0 ms, incremental 22–38 ms with existing nodes moving 0 units; 9 output heads min separation 103.9 px at 1440×900 and 48.6 px at 390×844 (hit diameter 52.9 / 19.7 px); search "Python" lights MAPF, Hybrid RAG System and S4 Galaxy Classifier; sample JD ranks AI-Integrated Mobile App Developer Intern 8/12, Weather Ways 8/12, PantryPal 7/11; 0 console errors.
+
+**Review pass.** The three separation passes now share one `separate()` helper; dead `clusterCentroids`, `edgePositions`, `wiredSources`, `incidentTraversal` and the duplicate `REDUCED` constant were removed; `clearGraphHighlight()` deduplicates the highlight reset in `sceneStore.ts`; the recruiter list hides zero-match entries (with an empty-state line); hover now overrides an active selection while the pointer is over a node; reduced motion also snaps the camera (`CameraRig`), freezes the bulb and auto-rotation, and sets `focusBlend` directly instead of tweening. Hover reveal and reduced motion were verified in headless Chrome (§9).
+
 ---
 
 ## 2. File map (current, complete)
@@ -194,11 +214,14 @@ src/data/resumes.ts                 compatibility shim — re-exports seeded sna
                                     resumeFiles, types, filterByPersona() / getPersona()
 
 src/three/sceneStore.ts             mutable per-frame store + pub/sub (tab, pointer, selection, focus, dims,
-                                    fx, frame), quality tiers + adaptive monitor, boot state, REDUCED_MOTION
-src/three/networkData.ts            hardcoded 4-column graph, wiring, layout, edges, traverse(), id maps
+                                    fx, frame, graphHighlight), quality tiers + adaptive monitor, boot state, REDUCED_MOTION
+src/three/forceLayout.ts            deterministic 3D force-directed layout, output separation, incremental
+                                    rebuilds, memory + sessionStorage cache keyed by graphSignature()
+src/three/networkData.ts            store-driven constellation graph, wiring, force layout, edges, traverse(),
+                                    outputsDependingOn(), unionTraversal(), hoverTraversal(), id maps
 src/three/wires.ts                  merged Bézier tube geometry + static GPU wire attributes (aT, aEdge, aStart, aColor)
-src/three/NeuralNetwork.tsx         nodes, EdgeField comet-wire shader, dust, bulb rig, billboard headings,
-                                    camera flight, boot ramps
+src/three/NeuralNetwork.tsx         point-of-light nodes + suns, hidden-wire comet shader, dust, bulb rig,
+                                    camera flight, boot ramps, highlight framing
 src/three/SceneCanvas.tsx           fixed <Canvas>, OrbitControls, lights, tier-aware effects, QualityMonitor,
                                     orbit hand-off, dev bridge (__quality, __frame, …)
 src/three/CameraRig.tsx             per-tab camera poses, damping, parallax, focus blend, tabDim()
@@ -224,10 +247,11 @@ docs/LLM-INGESTION.md                server-side plan for LLM résumé ingestion
 src/components/studio/PortfolioManagerDrawer.tsx  the slide-over studio (z-40): projects, experiences,
                                                 certifications, skills/courses, wiring + backup (§3.18)
 src/components/studio/ui.tsx                     Field / TextInput / TextArea / Button / CheckList / SectionTitle
-src/components/studio/autoMatch.ts               "Auto-Match from Stack & Text" — node suggestions
+src/components/studio/autoMatch.ts               "Auto-Match from Stack & Text" — node suggestions + matchJobDescription()
 
 src/components/tabs/IntroTab.tsx            tab 0
-src/components/tabs/NetworkTab.tsx          tab 1 overlay: head index, legend, traversal read-out
+src/components/tabs/NetworkTab.tsx          tab 1 overlay: head index, legend, traversal read-out, graph search,
+                                            recruiter mode (JD matching)
 src/components/tabs/ExperienceTab.tsx       tab 2  "Debrief" rail + one-role card, drives the network
 src/components/tabs/ProjectsTab.tsx         tab 3  "Build Inspector" bento grid + case study, drives the network
 src/components/tabs/CertsTab.tsx            tab 4  torch / shelves
@@ -290,14 +314,14 @@ frame = {
 ### 3.4 Camera — `src/three/CameraRig.tsx`
 
 - One base pose per tab, damped with `k = 1 - 0.0015^delta` (frame-rate independent); orientation via **quaternion slerp** so reclaiming the camera from OrbitControls settles instead of snapping; slight roll from horizontal pointer.
-- Narrow viewports pull back with `zScale = max(1, 1.75 / aspect)` so all four columns stay framed.
+- Narrow viewports pull back with `zScale = max(1, 1.15 / aspect)` so the constellation stays framed.
 - Focus: `_desired.lerp(focusCam, focusBlend)`, `_target.lerp(focusTarget, focusBlend)`.
 - **Critical ordering detail:** drei's `OrbitControls.update()` runs at priority `-1`, i.e. *before* this rig, and its `update()` calls `lookAt(controls.target)`. So the rig copies its own desired look-at into `controls.target` every frame — except while `orbitActive`, when it `return`s early and the controls own everything. Without this, focus flights silently do nothing (see §7.5).
 
 ```ts
 const POSES = [
   { x: 0, y:  0.4, z: 26, ty: 0    },  // 0 intro
-  { x: 0, y:  0,   z: 17, ty: 0    },  // 1 network
+  { x: 0, y:  0,   z: 20.5, ty: 0  },  // 1 network
   { x: 0, y:  1.6, z: 32, ty: 0.4  },  // 2 experiences
   { x: 0, y: -1.4, z: 34, ty: -0.2 },  // 3 projects
   { x: 0, y:  0.4, z: 32, ty: 0    },  // 4 certifications
@@ -313,7 +337,7 @@ const POSES = [
 - `<OrbitControls makeDefault enabled={tab===1} enablePan={false} enableZoom={false} enableDamping dampingFactor={0.06} rotateSpeed={0.6} minPolarAngle={0.15} maxPolarAngle={π−0.15}>`.
 - **Orbit hand-off** (a plain DOM effect on the canvas element): a `pointerdown` followed by >6 px movement **while tab === 1** sets `frame.orbitActive = 1`, which stands the rig down and hands the camera to the controls until a tab or selection change. If the currently selected head is an **experience** head (`col === 2`), the lock is released (`selectProject(null)`) so the user can pull away from the full fly-in; a **project** selection is deliberately kept, so the lit subgraph survives the orbit.
 - `onPointerMissed` clears the selection on tab 1.
-- **Dev bridge** (`import.meta.env.DEV` only): `window.__scene`, `__camera`, `__gl`, `__frame`, `__nodes`, `__THREE`, `__setTab`, `__select`, `__netGroup`. This is how the app has been verified from the console; it is stripped from production builds.
+- **Dev bridge** (`import.meta.env.DEV` only): `window.__scene`, `__camera`, `__gl`, `__frame`, `__nodes`, `__THREE`, `__setTab`, `__select`, `__setHighlight`, `__netGroup`, `__graph`, `__highlight`, `__forceLayout`. This is how the app has been verified from the console; it is stripped from production builds.
 
 ### 3.6 Lights — `src/three/SceneCanvas.tsx` (`Lights`)
 
@@ -328,11 +352,11 @@ Damped every frame toward `tabDim(frame.tab)`:
 
 Always in the scene tree, but wrapped in a group with `visible={tab === 1}` — so the bulb, cone and floor exist only while the network tab is active. It contains the only meaningful shadow caster:
 
-- **Shadow-catching floor**: `planeGeometry [90,60]`, `rotateX −π/2`, `y = −5.9`, `#060d18`, roughness 0.92, metalness 0.15, `receiveShadow`. Without this the bulb's shadows had nowhere to land — which is why the earlier version read as "basic".
+- **Shadow-catching floor**: `planeGeometry [90,60]`, `rotateX −π/2`, `y = −11.5`, `#14100c`, roughness 0.92, metalness 0.15, `receiveShadow`. Without this the bulb's shadows had nowhere to land — which is why the earlier version read as "basic".
 - **`spotLight`**: `angle 0.66`, `penumbra 0.62`, `intensity 340`, `distance 0`, `decay 1.3`, `color #dfeaff`, `castShadow`, `shadow-mapSize [1024,1024]`, `bias −0.0005`, `normalBias 0.02`, `target [0,0,0]`.
 - **Swing** every frame: `x = sin(t·0.45)·6.5`, `y = 11.5`, `z = cos(t·0.31)·4.5 + 1`. Two incommensurate frequencies give a slow, non-repeating pendulum.
 - **Bulb body**: 0.26 sphere `#f2f8ff` + a 0.012-radius 8-unit cord above it.
-- **Visible volumetric cone**: open `coneGeometry [6.9, 12.8, 28, 1, true]`, additive, opacity 0.055, double-sided, `depthWrite false`, `raycast={() => null}` (so it never steals clicks), re-aimed each frame from the bulb toward the world origin via `quaternion.setFromUnitVectors(DOWN, dir)`.
+- **Visible volumetric cone**: open `coneGeometry [6.9, 12.8, 28, 1, true]`, additive, opacity 0.045, double-sided, `depthWrite false`, `raycast={() => null}` (so it never steals clicks), re-aimed each frame from the bulb toward the world origin via `quaternion.setFromUnitVectors(DOWN, dir)`.
 - Nodes are `castShadow` + `receiveShadow`.
 
 ### 3.8 Post-processing — `SceneCanvas.tsx` (`Effects`)
@@ -352,35 +376,37 @@ Quality tiers (Task 6, §3.23): `high` runs the full pipelines above; `mid` drop
 
 Canvas background is `<color attach="background" args={['#020813']} />`; `multisampling={0}`; a drei `<Environment>` built from three `<Lightformer>`s (teal / blue / cyan) at 128 px, `frames={1}`.
 
-### 3.9 The network — `src/three/networkData.ts` + `NeuralNetwork.tsx` + `wires.ts`
+### 3.9 The network — `src/three/forceLayout.ts` + `networkData.ts` + `NeuralNetwork.tsx` + `wires.ts`
 
-**Layout** (86 nodes)
-- Columns at `x = −11.6 · −3.9 · 4.1 · 11.2`; colours teal `#0096b4`, blue `#4577c9`, muted gold `#a8946b`, cyan `#58b7cf`.
-- Skills (55) and coursework (22) are **volumetric slabs**: `zCols 5 / 4`, `rowGap .86 / .92`, `zGap 1.15 / 1.2`, then organic jitter per node — X `±0.65`, Y `±0.31`, Z `±0.4` — from a **deterministic** `mulberry32(20261024)` PRNG so positions never reshuffle between renders.
-- Experiences (3) and projects (6) are **one Y row per node** (so no two output heads can hide behind each other on screen), `rowGap 2.0 / 1.35`, alternating `Z = ±(zGap·0.6)` plus the same jitter — a zigzag that still reads as 3D.
+**Layout** (86 nodes, Task 8)
+- `forceLayout.ts` runs a deterministic 3D force-directed layout over the real wiring: springs on edges (`SPRING 0.08`, rest `2.5`), repulsion between all pairs (`REPULSION 0.8`), gravity to origin (`0.115`), and a weak radial bias (`SHELL_BIAS 0.28`) toward per-kind target radii — roles `8.0`, projects `9.2`, skills/courses `max(1.8, 5.6 − hub·0.55)` so hubs sit near the core. Seeded `mulberry32` initial positions (spherical Fibonacci for outputs), 300 iterations synchronously (~65–86 ms for the seed graph).
+- Cache keyed by `graphSignature()` in memory + `sessionStorage` (`ahzam_force_layout_v3:<signature>`, ring of 3). Cold layout is deterministic; a cache hit returns in ~0.1 ms.
+- **Incremental rebuilds**: when the signature changes because nodes were added, existing nodes are fixed at their cached positions, new nodes seed near their wired neighbours (or kind centroid) and relax for 140 local iterations; the separation passes move only new nodes, so existing nodes move 0 units.
+- **Output separation**: `OUTPUT_MIN_SEP 4.2` in 3D plus `OUTPUT_MIN_SEP_XY 3.4` in the screen plane (XY), because the default camera looks down −Z and depth alone would stack two heads on a narrow phone. All-node collision pass `NODE_MIN_SEP 0.7`.
+- No column X constants and no "one Y row per head" rule. `columns` still exists as kind metadata (`id`, `title`, `hint`, `color`, `nodes`, `radius`, `output`) for the head index and legend; **billboard headings were dropped** — four kind centroids sit near the origin in a force layout and would collide. Kind identity comes from the legend, head index, hover labels and lit output chips.
 - **Hub sizing**: for non-output nodes, `radius *= 1 + min(0.75, log1p(dependents) · 0.24)` → Python, Node.js and Software Engineering are visibly the biggest hubs.
-- `columnTop[]`, `dustPositions` (260 points), `edges` (67), `traverse()`, `projectNodeId`, `roleNodeId`, `outputNodeIds`, `wiredSources` are exported.
+- `dustPositions` (260 points), `edges` (67), `traverse()`, `outputsDependingOn()`, `unionTraversal()`, `hoverTraversal()`, `projectNodeId`, `roleNodeId`, `layout` are exported.
 
 **Node rendering** (`Node`)
-- Lit sphere `meshStandardMaterial` (column colour, emissive same, roughness .34, metalness .3) + a `BackSide` additive halo sphere at `scale 2.15`.
-- Damping per node: opacity `rest .92 / lit 1 / unlit .1`; emissive `rest .5 (outputs .95) / lit 3.2 / unlit .1`; halo `rest .16 / hover .34 / lit .5 / unlit .02`.
-- Scale: idle pulse `1 + sin(t·1.6 + seed)·0.06`; lit `1.5`; hover `1.25`; **and while `frame.orbitActive`, column-0 nodes and all output heads swell to `2.1×`** — the owner's "input/output should get quite big when revolving".
-- Interaction: only output nodes are clickable; a bigger invisible hit sphere (0.55 output / 0.24 otherwise, `colorWrite false`) makes clicking forgiving; `onClick` ignores `e.delta > 6` so ending an orbit drag doesn't select; cursor becomes a pointer on hover.
-- Labels: a drei `<Html>` chip per lit node, but **only on tab 1** (elsewhere HTML chips would float above the glass cards) and, below 900 px wide, only on the big heads so they don't pile up. A separate hover chip names any node and appends "· trace" for outputs.
+- Point of light: flat `MeshBasicMaterial` core (tone-mapped off; colour multiplied past 1 so warm colours bloom) + additive canvas radial-gradient sprite halo; no glossy sphere. Projects and roles are larger suns with a slow corona sprite (`radius × 15`, breathing scale/opacity).
+- Damping per node: core opacity `rest .95 / lit 1 / unlit .1`; brightness `rest 1.05 (suns 1.5) / lit 2.55 / unlit 0.14`; halo opacity `rest .3 (suns .5) / hover .55 / lit .8 / unlit .02`; corona opacity `suns .26 · pulse / unlit .04`.
+- Scale: idle pulse `1 + sin(t·1.6 + seed)·0.06`; lit `1.45`; hover `1.22`; **and while `frame.orbitActive`, column-0 nodes and all output heads swell to `2.1×`** — the owner's "input/output should get quite big when revolving".
+- Interaction: only output nodes are clickable; a bigger invisible hit sphere (0.55 output / 0.24 otherwise, `colorWrite false`) makes clicking forgiving; `onClick` ignores `e.delta > 6` so ending an orbit drag doesn't select; cursor becomes a pointer on hover. Hovering any node sets `hoverId` and reveals its wires; hover takes precedence over an active selection and the selection's wires return when the pointer leaves.
+- Labels: a drei `<Html>` chip only for **lit output heads** on tab 1; every other node names itself on hover (hover chip appends "· trace" for outputs).
 
-**Wires** (`src/three/wires.ts`)
-- WebGL's `lineWidth` is stuck at 1 px, which is why the old `lineSegments` field read as a flat wireframe. Every edge is now a **quadratic Bézier tube** (control point lifted `0.14·len` in Y and pushed `0.2·len` in Z so wires arc out of the slab), `14` segments × `4` sides, tapering from `r 0.037` at the head to `0.013` at the prerequisite.
-- All 67 wires are merged into **one non-indexed geometry with vertex colours** (22,512 vertices) → a single additive draw call. Per-edge vertex ranges are recorded so the colour buffer can be animated edge-by-edge (`REST 0.16`, `LIT 2.45`) with `attr.needsUpdate` only when something moved.
-
-**Signals (Task 6)** — the old CPU signal points are retired. The backprop pulse is now drawn on the GPU by the `EdgeField` shader (§3.23): comet heads travel along the lit wires, phase-shifted by `−depth·0.26` where `depth` is the BFS hop distance from the clicked head.
+**Wires** (`src/three/wires.ts` + `EdgeField`)
+- WebGL's `lineWidth` is stuck at 1 px, so every edge is a **quadratic Bézier tube** (control point lifted `0.14·len` in Y and pushed `0.2·len` in Z), `14` segments × `4` sides, tapering from `r 0.037` at the head to `0.013` at the prerequisite. All 67 wires are merged into one non-indexed geometry (22,512 vertices) with static attributes `position`, `aColor`, `aT`, `aEdge`, `aStart`.
+- **Hidden by default (Task 8)**: the `EdgeField` shader draws nothing for an unlit edge except a low-density slow ambient comet (10% of edges, speed `0.085`) that traces a faint line only under its own head. Hover / selection / highlight sets `vLit = 1` for that subgraph's edges, drawing them fully (`vColor · 2.45` plus a travelling comet at speed `0.55`, delayed by hop depth `−depth·0.26`). Unrelated wires keep only the dimmed ambient comet (`uActive` mixes it to 0.35).
+- Per-edge state lives in a `DataTexture` (R = lit, G = depth/8) rebuilt only when the reveal changes — no per-frame buffer uploads. Reduced motion freezes `uTime` at 0.
 
 **Dust** — 260 additive points (104 on the `low` tier), `y` rotation `t·0.012`.
 
-**Billboard headings** — one `<Billboard>` per column above `columnTop + (output ? 1.45 : 1.1)` with two drei `<Text>` lines: the uppercase column title in the column colour (outlined `#020813`) and its hint (`INPUT LAYER`, `HIDDEN LAYER`, `OUTPUT HEAD A/B`). Billboards keep them readable at 90°.
+**Traversal** — `traverse(id)` BFS over `wiring`, returning `{ nodes, edges, depth }`. `outputsDependingOn(id)` finds output heads that depend on a skill/course; `unionTraversal(ids)` unions their subgraphs; `hoverTraversal(id)` returns the full reverse traversal for outputs and the node plus its directly wired neighbours/edges for skills and courses. The root memoises the selected traversal on `selectedId`.
 
-**Traversal** — `traverse(id)` BFS over `wiring`, returning `{ nodes, edges, depth }`. The root memoises it on `selectedId`.
+**Highlights (Task 8)** — `sceneStore.graphHighlight` holds `{ key, nodeIds, edgeIds, frame, version }`; `setGraphHighlight(input | null)` clears `selectedId`, and `selectProject` / `setTab` clear the highlight. A multi-node highlight supersedes single selection in 3D: lit nodes are `nodeIds`, lit edges are `edgeIds`, unrelated nodes drop to 0.1. Search and recruiter mode both use this one mechanism.
 
-**Click flight** (tab 1 only, `gsap.to(frame, { focusBlend, duration 1.4, ease 'power3.inOut' })`):
+**Camera flight** (tab 1 only, `gsap.to(frame, { focusBlend, duration 1.4, ease 'power3.inOut' })`; under reduced motion `focusBlend` is set directly and `CameraRig` snaps):
+- highlight with `frame: true` → `frameNodes()` fits the bounding sphere of the highlighted node ids (min radius 2.4 + 1.4 margin, FOV/aspect aware, slight elevation) and blends `focusBlend` to 1.
 - experience head (`col 2`) → `focusBlend 1`, parked `5.0` units from the node, `focusCam.y += 0.35`.
 - **project head (`col 3`) → `focusBlend 0.55`, parked `9.5` units** — the half-zoom the owner asked for; the traversal stays lit and the user keeps free orbit. `NetworkTab` deliberately shows only a "free look — drag anywhere to revolve around the highlighted path" hint instead of a card.
 - deselect → `focusBlend 0`.
@@ -389,6 +415,11 @@ Canvas background is `<color attach="background" args={['#020813']} />`; `multis
 - `group.visible = tab !== 4` → the certifications room has no network at all.
 - tab 1: `rotation.y/x` ease to 0 at rate `delta·2.2`, so OrbitControls starts from a clean pose.
 - otherwise: `rotation.y += delta · (tab === 0 ? 0.05 : 0.065)`, `rotation.x = sin(t·0.06)·0.05`.
+
+**Tab 1 overlay — search + recruiter mode** (`NetworkTab.tsx`)
+- Search field bottom-centre (`pointer-events-auto`); autocomplete from store skills/courses (prefix first, then substring, max 8). The active suggestion lights `outputsDependingOn(nodeId)` (or the node itself if it has no dependents) via `unionTraversal`, sets `graphHighlight` with `frame: true`, and shows `"Python → lights 3 heads: …"`. Enter / ArrowDown / ArrowUp cycle results; Esc clears the query and highlight. Leaving tab 1 clears any highlight.
+- Recruiter mode: small button opens a panel with a textarea. `matchJobDescription(text, state)` in `autoMatch.ts` scores skills/courses by mention count + alias table, then ranks projects/roles by overlap (roles inherit prerequisites from projects wired through them). The panel lists matched chips and `Fit: <title> <n>/<m> skills matched` with matched and missing items; matched skills/courses and ranked outputs with `matchedCount > 0` are lit. Pure client-side — no fetch/XHR.
+- `App.tsx` ignores ArrowUp/ArrowDown while an input/textarea/contentEditable is focused; Escape blurs the field and clears selection + highlight.
 
 ### 3.10 Certifications — `src/components/tabs/CertsTab.tsx`
 
@@ -682,7 +713,7 @@ Two independent causes: **raw DOM elements were rendered inside `<Canvas>`** (il
 Fixed with the `pointer-events-none` overlay stack and explicit `pointer-events-auto` only on interactive cards. **Every new tab must decide its own hit-testing** — this is the invariant that §7.4 broke.
 
 ### 7.3 Output nodes visually stacked
-Fixed by the "one Y row per output head" layout rule (§3.9).
+Originally fixed by the "one Y row per output head" rule; Task 8 retired that rule and replaced it with the force layout's minimum-separation pass for output heads (`OUTPUT_MIN_SEP 4.2` in 3D + `OUTPUT_MIN_SEP_XY 3.4` in the screen plane, §3.9). Verified at 1440×900 and 390×844.
 
 ### 7.4 Certifications torch frozen at 50 % / 40 % (**the review's headline bug**)
 `App.tsx`'s motion wrapper is `pointer-events-none`; `CertsTab`'s root never turned pointer events back on, so `onPointerMove` never fired and `--fx/--fy` kept their CSS fallbacks — the beam looked static and the tab looked broken. Fixed by `pointer-events-auto` on the tab root **and** by adding `onPointerDown` (touch) plus a self-running arrival sweep so the beam moves even before the first pointer event. If the torch ever freezes again, check hit-testing first: `document.elementFromPoint(x, y)` at the card area should return something inside `CertsTab`.
@@ -706,10 +737,11 @@ Only during synthetic pointer automation in tests, not an app bug.
 1. **Six tabs, not five** — the owner asked to split Deep Dive, so kickers run `01…06`.
 2. **No hard 60 % split-screen column** — the canvas is full-bleed and the library text sits in a constrained column (`max-w-2xl`/`max-w-6xl`) on one side. This still guarantees drag space, and it matches the later "background layer spans the entire screen" instruction.
 3. **No wheel-zoom on the network** — the wheel is now the discrete tab control, so OrbitControls has `enableZoom={false}`; orbiting + click-focus is the interaction. Adding zoom would need a modifier key or a different gesture.
-4. **No `InstancedMesh`** — 86 nodes × 3 meshes plus one merged wire mesh is comfortably fine here; instancing would cost per-node halo/pulse/colour control for a win that hasn't been measured.
-5. **No semantic sub-clusters inside the skills column** — the skills slab is spatially uniform with per-node jitter; grouping it into four labelled sub-clusters is a layout rewrite with new headings, not a polish pass.
+4. **No `InstancedMesh`** — 86 nodes × (core mesh + halo sprite + hit sphere) + 9 corona sprites plus one merged wire mesh is comfortably fine here; instancing would cost per-node halo/pulse/colour control for a win that hasn't been measured.
+5. **No semantic sub-clusters inside the skills** — the force layout places skills/courses by wiring and hub weight, not by category; grouping them into labelled sub-clusters is a layout rewrite, not a polish pass.
 6. **Project clicks don't open a flash card in the network tab** — explicitly requested; the read-out is a one-line free-look hint, and the detailed case study lives in tab 03 where there is room to read it.
 7. **Persona machinery retired from the UI but not deleted from the data** (§5, §10.6).
+8. **No billboard headings (Task 8)** — dropped in favour of per-node hover labels, lit output chips, the legend and the head index; four kind centroids sit near the origin in a force layout and would collide.
 
 ---
 
@@ -777,6 +809,15 @@ Repeat with `npm run dev`, then from the browser console (dev builds expose `win
 | Task 6 boot | fresh load: `frame.boot` 0 → 1 and `ahzam_boot_seen` written; key skip before completion jumps `boot` to 1 and hides the overlay; reload in the same session mounts at `boot = 1` with the overlay hidden; reduced motion starts at `boot = 1`, shows the real name text immediately, portrait `<img>` only |
 | Task 6 portrait | 30,000 points; canvas is 220% and centred on the slot (both centres 400,403 at the test size); scatter value rest 0 → hover 0.55 → leave 0 → tab-away 1 → return 0 |
 | Task 6 regression sweep | ArrowDown/wheel/hash tabs; project `focusBlend` 0.55; experience `focusBlend` 1; project selection survives orbit drag; Escape clears; experience drag clears selection; torch `--fx` 280 → 684.7 px and `--lit` changes; network hidden on certs; contact heading `Let's build something` / kicker `06 — Contact & Resumes`; 6 magnets; 0 `<nav>`/`<header>`; padlock only (OwnerGate opens with password input, Escape closes); 0 console errors (4 existing `THREE.Clock` deprecation warnings) |
+| Task 8 layout | seed graph 86 nodes / 67 edges; bounds x −6.51…7.56, y −6.15…6.50, z −7.16…6.90; output 3D min separation 4.94; cold layout 63–86 ms, cached 0.1 ms; `columns` carry no x/rowGap/zCols |
+| Task 8 incremental | adding skill `Rust` wired to MAPF: `incremental: true`, 23–38 ms, max existing-node move **0**; adding output `Test Project` wired to Python + React: `incremental: true`, max existing move **0**, new output min separation 5.37 (3D) / 3.4 (XY) |
+| Task 8 head overlap | 9 output heads projected through `__camera`: 1440×900 min centre separation 103.9 px vs 52.9 px hit diameter; 390×844 min 48.6 px vs 19.7 px |
+| Task 8 look | 95 sprites (86 halos + 9 coronas), 173 meshes, 1 dust points; idle screenshot shows points of light and no full wires; search/recruiter screenshots show lit wires, dimmed unrelated nodes, output-only labels |
+| Task 8 search | typing `Python` → `search:Python`, 24 nodes / 24 edges lit, lit outputs = MAPF, Hybrid RAG System, S4 Galaxy Classifier, read-out `Python → lights 3 heads: …`, `focusBlend` 0.02 → 1.0; `Py` + Enter cycles `search:Python` → `search:PyTorch`; Esc clears query, highlight and node count |
+| Task 8 recruiter | sample full-stack JD → 30 nodes / 28 edges lit, 22 matched skills/courses, 9 ranked fits: AI-Integrated Mobile App Developer Intern 8/12, Weather Ways 8/12, PantryPal 7/11, Hybrid RAG System 5/10, AcademIQ 4/9, Enigma Module Head 1/4…; missing items shown; 0 new resource requests during match; closing clears highlight |
+| Task 8 regression | orbit drag sets `orbitActive 1` and moves camera 7.21; ArrowDown → tab 2 `#experience`; `#contact` heading `Let's build something` + kicker `06 — Contact & Resumes`; OwnerGate opens and closes on Escape; 0 console errors, 0 bad responses |
+| Task 8 hover reveal | pointer over `Python` → 3 lit edges (its 3 incident edges), chip `Python`; over `PantryPal` → 11 lit edges (full traversal), chip `PantryPal · trace`; with `PantryPal` selected, hovering `Weather Ways` → 13 lit edges, then leaving returns to the selection's 11; deselecting → 0 lit edges, chip gone |
+| Task 8 reduced motion | emulated `prefers-reduced-motion: reduce`: `boot = 1`; wire `uTime` stays 0 across 500 ms; bulb position static at `[0, 11.5, 5.5]`; intro rotation static at 0; search `Python` sets `focusBlend = 1` and camera distance to `focusCam` = 0 within 180 ms; Esc sets `focusBlend = 0`; hover still lights 11 edges with `uTime = 0`; tab change mounts no shutter; 0 console errors |
 
 **Not verified:** real mobile/touch hardware (the `low` initial tier was checked by emulation, not on a real phone), Safari/Firefox, fast-GPU frame times (all frame times above are from headless Chrome on integrated graphics), the *visual* animation quality of the boot, comets and particle portrait (checked numerically, not by eye), and the *visual* balance of the bulb (intensity 340 / decay 1.3 is a tuned guess that has only been checked numerically, not by eye). There are no unit tests.
 
@@ -785,16 +826,16 @@ Repeat with `npm run dev`, then from the browser console (dev builds expose `win
 ## 10. Open items / known rough edges
 
 1. **Touch tuning** — pinch is disabled; orbit on touch works but has no discoverable gesture cue. Certifications has a drag fallback; tab 1 does not tell touch users to drag.
-2. **Long node names** ("Computer Architecture and Assembly Language", 45 chars) produce wide label chips that can collide at tight zoom or on small screens; the 900 px cutoff mitigates but doesn't solve it.
+2. **Long node names** ("Computer Architecture and Assembly Language", 45 chars) produce wide hover chips that can run off a narrow screen; persistent chips are output heads only, which limits the clutter.
 3. **`public/profile.jpg` (2.2 MB) and `profile-placeholder.png` are dead weight** — nothing references them; deleting them (and keeping `profile.webp`) removes ~2.2 MB from the repo.
 4. **Short viewports** — the Experiences card caps its bullets at `34vh` and the Projects case study is `lg`-only, so on a phone a project tile can be clicked but there is no drawer to read; under ~600 px tall the tabs feel tight above `TabControls` (which reserves `pb-24`). A bottom-sheet variant of the case study is the obvious next step.
-5. **Reduced motion is partial** — pulses, signals, grain, marquee respect it; camera flights, OrbitControls damping, framer-motion transitions and the torch arrival sweep do not.
-6. **Dead exports / legacy data**: `edgePositions`, `wiredSources`, `outputNodeIds` (unused); `.spotlight-card` CSS (unused); the optional `personas[]` arrays on every stored item plus `personas`, `defaultPersona`, `filterByPersona`, `getPersona`. (`skillCategories` has already been removed.) Removing the rest is safe but touches the types the store persists, so it stays for a dedicated cleanup — see §5.7.
+5. **Reduced motion is partial** — pulses, signals, grain, marquee, wire comets, bulb swing, auto-rotation and camera flights respect it (Task 8); OrbitControls damping and the torch arrival sweep do not.
+6. **Dead exports / legacy data**: `.spotlight-card` CSS (unused); the optional `personas[]` arrays on every stored item plus `personas`, `defaultPersona`, `filterByPersona`, `getPersona`. (`skillCategories` has already been removed; Task 8 removed the unused `clusterCentroids`, `edgePositions`, `wiredSources`, `outputNodeIds` exports.) Removing the rest is safe but touches the types the store persists, so it stays for a dedicated cleanup — see §5.7.
 7. **No deployment config** — no adapter, no `netlify.toml`/`vercel.json`/Dockerfile, no CI. The reviewer's Netlify Image CDN note only matters once a host is chosen; the WebP already covers the payload win.
 8. **Accessibility** — node selection is mouse-only in the canvas (the head index in tab 02 is the keyboard equivalent, and it works); the canvas itself has no text alternative; focus styles exist on buttons but not on the 3D scene.
 9. **Performance headroom** — adaptive quality (Task 6) steps `high → mid → low` automatically (no shadows/DOF on mid, no CA and fewer dust on low), so the heavy post-processing stack is no longer permanent. Remaining: 86 lit spheres, 86 halos, 86 hit spheres and the merged wire mesh are not instanced; frame times on integrated graphics are still ~24–43 ms depending on tier.
-10. **Rebuilds are full re-layouts** — adding one skill re-jitters every position in the affected column (the PRNG is deterministic but order-dependent), so node positions shift slightly instead of the new node slotting into a gap. Acceptable for authoring, worth revisiting if an editor ever animates changes. Wire buffers from the replaced graph are disposed on a 1 s timer.
-11. **Uncommitted work** — the entire §1.6 review pass, the Task 1 data layer, Tasks 2–6 and the Task 4 studio are working-tree changes (see §0); nothing has been committed or pushed.
+10. **Rebuilds are incremental (Task 8)** — existing nodes stay fixed at their cached positions and only new nodes relax locally (existing move 0 units). Wire buffers from the replaced graph are disposed on a 1 s timer. A layout cache version bump (`LAYOUT_VERSION`) is required whenever the force constants change, so stale `sessionStorage` positions are not reused.
+11. **Uncommitted work** — Task 7 (palette + shutter) and Task 8 (force layout, hidden edges, search, recruiter mode) are working-tree changes on top of commit `691541f` (Tasks 1–6); nothing has been committed or pushed since.
 12. **Owner gate is client-side only** — the SHA-256 digest ships in the bundle and the unlock lives in `sessionStorage`. It keeps the editor away from visitors; it is not authentication. Rotate `VITE_OWNER_PASS_HASH` before publishing (the local dev passphrase is only in the owner's `.env`; it is not in the bundle, and the hint no longer leaks it), and put any real capability behind a server check (`docs/LLM-INGESTION.md`). `.env` values are inlined at build time, so rotate + rebuild, and there is no server to revoke an old build's hash.
 13. **LLM ingest is unverified against a live model** — no `OPENAI_API_KEY` was available here, so the model leg was exercised with a transport returning crafted JSON (and the dev route with curl). Everything after the HTTP boundary — parsing, validation, staging, apply, graph rebuild — is tested end-to-end. Certifications can only be added by a draft; editing an existing one is reported as an error because the store has no certification-update mutator. There is no retry, streaming, cost estimate or per-day cap on the dev route yet (production checklist in docs/LLM-INGESTION.md).
 14. **Ingestion limits** — scanned/image-only PDFs produce no text and are rejected with “no extractable text (scanned image?)”; there is no OCR. Caps are 8 MB per upload and 60,000 chars of normalized text, and the PDF parser is the 1.3 MB worker + 558 kB chunk that only downloads when a PDF is actually opened. The captured source lives in drawer state only, so closing the drawer drops it (the model step will need to lift it into a small store).
@@ -808,27 +849,30 @@ Repeat with `npm run dev`, then from the browser console (dev builds expose `win
 |---|---|
 | Tabs | 6 (`TAB_COUNT`), slugs `intro/network/experience/projects/certifications/contact` |
 | Nodes / edges | 86 nodes (55 + 22 + 3 + 6) · 67 edges · 22,512 wire vertices |
-| Column X | −11.6 · −3.9 · 4.1 · 11.2 |
-| Column colours | `#0096b4` · `#4577c9` · `#a8946b` · `#58b7cf` |
+| Force layout | `REPULSION 0.8` · `SPRING 0.08` · rest `2.5` · `GRAVITY 0.115` · `SHELL_BIAS 0.28` · `MAX_STEP 0.55` · 300 iters · local 140 · seed `mulberry32(hash(signature) ^ 0x9e3779b9)` |
+| Output separation | 3D `4.2` · XY `3.4` · all-node `0.7` · target radii roles `8.0`, projects `9.2`, core `5.6 − hub·0.55` (min 1.8) |
+| Layout cache | `ahzam_force_layout_v3:<signature>` in memory + `sessionStorage` (ring of 3) |
+| Kind colours | skills bone `#e9e2d3` · coursework amber `#d9a15b` · roles oxide `#a4492f` · projects verdigris `#5f8f84` |
 | Node radii | skills .105 · coursework .11 · heads .26 (× hub factor ≤ 1.75) |
-| Jitter | X ±0.65 · Y ±0.31 · Z ±0.4, `mulberry32(20261024)` |
-| Camera Z per tab | 26 / 17 / 32 / 34 / 32 / 28 |
+| Camera Z per tab | 26 / 20.5 / 32 / 34 / 32 / 28 |
+| Narrow viewport pull-back | `zScale = max(1, 1.15 / aspect)` |
 | `tabDim` per tab | 0.25 / 0 / 0.32 / 0.32 / 1 / 0.5 |
 | Camera damping | `1 − 0.0015^delta` |
 | Parallax | 1.5 × (1 − 0.85·focusBlend) |
 | Orbit trigger | pointer drag > 6 px on canvas, tab 1 |
 | Orbit swell | 2.1× on column 0 + output heads while dragging |
 | Focus | experiences blend 1 dist 5.0 · projects blend 0.55 dist 9.5 · gsap 1.4 s `power3.inOut` |
-| Node opacity | rest .92 · lit 1 · unlit .1 |
-| Emissive | rest .5 (heads .95) · lit 3.2 · unlit .1 |
-| Wires | REST .16 · LIT 2.45 · 14 segments × 4 sides · additive · comet depth delay 0.26 |
+| Node light | core opacity rest .95 · lit 1 · unlit .1 · brightness rest 1.05 (suns 1.5) / lit 2.55 / unlit 0.14 · halo rest .3 (suns .5) / hover .55 / lit .8 / unlit .02 · corona suns .26 pulse / unlit .04 |
+| Wires | hidden by default · ambient comet on 10% of edges at speed .085 · lit `vColor·2.45` + comet speed .55 · depth delay .26 · 14 segments × 4 sides · additive |
+| Search | bottom-centre field · max 8 suggestions · `outputsDependingOn` + `unionTraversal` · Enter/↑/↓ cycle · Esc clears |
+| Recruiter mode | `matchJobDescription(text, state)` · alias table + mention count · ranked `Fit: <title> <n>/<m> skills matched` · pure client-side |
 | Dust | 260 (`high`/`mid`) · 104 (`low`) |
 | Quality tiers | `high` dpr ≤ 1.75 + shadows + DOF + CA · `mid` dpr ≤ 1.25, no shadows/DOF · `low` dpr 1, also no CA, dust 104 · 3 s warm-up, 60-frame avg, down-step > 22 ms, never up · initial `low` on coarse/touch with `hardwareConcurrency ≤ 4` |
 | Boot | `BOOT_MS` 2200 · session key `ahzam_boot_seen` · skipped by key/pointer/wheel, deep link (except `#intro`), reduced motion |
 | Particle portrait | 30,000 points · canvas 2.2× slot · hover scatter 0.55 · tab-away 1 · spring K 120 / D 13 · offscreen sample 256 px |
 | Bulb | y 11.5 · `sin(t·0.45)·6.5` X · `cos(t·0.31)·4.5+1` Z · angle .66 · penumbra .62 · intensity 340 · decay 1.3 · shadow 1024² |
 | Moody multiplier (tab 1) | 0.42 |
-| Floor | 90 × 60 at y −5.9 |
+| Floor | 90 × 60 at y −11.5 |
 | Bloom | .55 blurred (threshold .6) · .8 sharp/focused (threshold .55) |
 | DOF | blurred .008/.12/6 · focused .024/.05/5.5 |
 | Torch | BEAM 330 px · CLEAR 58 % · mask to 96 % · dark layer .955 · halo .86·BEAM · sweep 1500 ms · lerp .16 · per-card radius `BEAM·0.92` |
@@ -848,13 +892,13 @@ npm run dev          # http://localhost:5173 (bumps if taken)
 npm run build        # tsc -b && vite build  → dist/
 ```
 
-**Controls:** `↑ / ↓` keys, the glass arrow buttons (bottom centre), or one wheel notch per step · `#slug` deep links · **tab 02**: drag to orbit 360°, click a **gold** head for the full fly-in, click a **cyan** head for the half-zoom highlight you can orbit around, `Esc` releases, or use the head index on the right · **tab 03**: hover tiles to light the graph, click for the case study · **tab 04**: move (or drag) the torch across the shelves · **tab 05**: magnetic icons and resume buttons.
+**Controls:** `↑ / ↓` keys, the glass arrow buttons (bottom centre), or one wheel notch per step · `#slug` deep links · **tab 02**: drag to orbit 360°, hover a node to reveal its wires, click an **oxide** head for the full fly-in, click a **verdigris** head for the half-zoom highlight you can orbit around, `Esc` releases, or use the head index on the right; type in the bottom-centre search field to light dependent heads (Enter cycles, Esc clears); the **recruiter mode** button opens the job-description matcher · **tab 03**: hover tiles to light the graph, click for the case study · **tab 04**: move (or drag) the torch across the shelves · **tab 05**: magnetic icons and resume buttons.
 
 ---
 
 ## 13. Notes for the next agent (guard rails)
 
-**Do not** reintroduce a nav bar, free scrolling, bright neon accents, a network on the certifications tab, or a restyled Contact heading. **Do** keep the `pointer-events-none` wrapper contract (§3.1, §7.4), the `controls.target` sync in `CameraRig` (§7.5), the "one Y row per output head" layout (§7.3), the project head's half-zoom + free orbit (§8.6), the store-driven content (§5), the `prefers-reduced-motion` flag in `sceneStore` (§3.23), and the Task 6 invariants: adaptive quality only steps down, comet wires do no per-frame buffer uploads, boot runs once per session and is skippable, and the portrait keeps its `<img>` fallback.
+**Do not** reintroduce a nav bar, free scrolling, bright neon accents, a network on the certifications tab, or a restyled Contact heading. **Do** keep the `pointer-events-none` wrapper contract (§3.1, §7.4), the `controls.target` sync in `CameraRig` (§7.5), the force layout + output minimum-separation pass (§3.9, §7.3), the project head's half-zoom + free orbit (§8.6), the store-driven content (§5), the `prefers-reduced-motion` flag in `sceneStore` (§3.23), and the Task 6 invariants: adaptive quality only steps down, comet wires do no per-frame buffer uploads, boot runs once per session and is skippable, and the portrait keeps its `<img>` fallback. Task 8 invariants: edges stay hidden unless lit or under an ambient comet, search and recruiter mode share `graphHighlight` and clear it on tab change, recruiter matching stays client-side, and the layout cache version is bumped whenever force constants change.
 
 Before changing anything visual, read the file you are about to touch — several files carry comments explaining *why* a value is what it is, and a few constants (bulb intensity, `BEAM`/`CLEAR`, `focusBlend`) were chosen against the current composition and will need re-tuning if the framing changes.
 

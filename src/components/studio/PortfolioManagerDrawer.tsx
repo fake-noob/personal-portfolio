@@ -150,7 +150,7 @@ const emptyExperience = (): ExperienceForm => ({
 })
 
 const panelInput =
-  'w-full appearance-none rounded-lg border border-[rgba(0,150,180,0.28)] bg-black/45 px-3 py-2 font-mono text-[12px] text-zinc-100 outline-none focus:border-teal-300/70'
+  'w-full appearance-none rounded-lg border border-amber/30 bg-black/45 px-3 py-2 font-mono text-[12px] text-bone outline-none focus:border-amber/70'
 
 export default function PortfolioManagerDrawer({
   open,
@@ -510,13 +510,13 @@ export default function PortfolioManagerDrawer({
         initial={{ x: 40, opacity: 0 }}
         animate={{ x: 0, opacity: 1 }}
         transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-        className="relative flex h-full w-full max-w-[560px] flex-col border-l border-[rgba(0,150,180,0.28)] bg-[#03070d]/95 shadow-[-30px_0_90px_rgba(0,0,0,0.7)] backdrop-blur-2xl"
+        className="relative flex h-full w-full max-w-[560px] flex-col border-l border-amber/30 bg-bg/95 shadow-[-30px_0_90px_rgba(0,0,0,0.7)] backdrop-blur-2xl"
       >
         {/* header */}
         <header className="shrink-0 border-b border-white/10 px-5 pb-3 pt-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="font-mono text-[9px] uppercase tracking-[0.32em] text-teal-300/70">
+              <p className="font-mono text-[9px] uppercase tracking-[0.32em] text-amber/70">
                 Studio
               </p>
               <h2 className="mt-1 text-lg font-semibold tracking-tight text-zinc-50">
@@ -542,7 +542,7 @@ export default function PortfolioManagerDrawer({
                 aria-current={section === s.id}
                 className={`rounded-full border px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.16em] transition-colors ${
                   section === s.id
-                    ? 'border-teal-300/60 bg-[rgba(0,150,180,0.28)] text-white'
+                    ? 'border-amber/60 bg-amber/[0.24] text-bone'
                     : 'border-white/10 text-zinc-500 hover:border-white/25 hover:text-zinc-300'
                 }`}
               >
@@ -555,7 +555,7 @@ export default function PortfolioManagerDrawer({
             <p
               className={`mt-3 rounded-lg border px-2.5 py-1.5 font-mono text-[10px] leading-relaxed ${
                 flash.kind === 'ok'
-                  ? 'border-teal-300/30 bg-[rgba(0,150,180,0.12)] text-teal-100'
+                  ? 'border-amber/30 bg-amber/[0.10] text-bone'
                   : 'border-rose-400/35 bg-rose-500/10 text-rose-200'
               }`}
             >
@@ -588,7 +588,7 @@ export default function PortfolioManagerDrawer({
                     <li
                       key={p.id}
                       className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${
-                        project.id === p.id ? 'bg-[rgba(0,150,180,0.16)]' : 'hover:bg-white/5'
+                        project.id === p.id ? 'bg-amber/[0.14]' : 'hover:bg-white/5'
                       }`}
                     >
                       <span className="min-w-0 flex-1 truncate text-[12px] text-zinc-300">
@@ -598,7 +598,7 @@ export default function PortfolioManagerDrawer({
                         type="button"
                         onClick={() => loadProject(p)}
                         aria-label={`Edit ${p.title}`}
-                        className="rounded p-1 text-zinc-500 hover:text-teal-200"
+                        className="rounded p-1 text-zinc-500 hover:text-amber"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -628,7 +628,7 @@ export default function PortfolioManagerDrawer({
                 <SectionTitle
                   right={
                     project.id ? (
-                      <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-teal-200/70">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-amber/70">
                         editing · {project.id}
                       </span>
                     ) : (
@@ -759,7 +759,7 @@ export default function PortfolioManagerDrawer({
                     <li
                       key={e.id}
                       className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${
-                        experience.id === e.id ? 'bg-[rgba(0,150,180,0.16)]' : 'hover:bg-white/5'
+                        experience.id === e.id ? 'bg-amber/[0.14]' : 'hover:bg-white/5'
                       }`}
                     >
                       <span className="min-w-0 flex-1 truncate text-[12px] text-zinc-300">
@@ -770,7 +770,7 @@ export default function PortfolioManagerDrawer({
                         type="button"
                         onClick={() => loadExperience(e)}
                         aria-label={`Edit ${e.title}`}
-                        className="rounded p-1 text-zinc-500 hover:text-teal-200"
+                        className="rounded p-1 text-zinc-500 hover:text-amber"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -852,7 +852,7 @@ export default function PortfolioManagerDrawer({
                     onChange={(e) =>
                       setExperience((p) => ({ ...p, highlight: e.target.checked }))
                     }
-                    className="h-3.5 w-3.5 accent-teal-400"
+                    className="h-3.5 w-3.5 accent-amber"
                   />
                   show the “highlight” badge on the debrief card
                 </label>
@@ -917,7 +917,7 @@ export default function PortfolioManagerDrawer({
                       key={c.id}
                       className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/5"
                     >
-                      <GraduationCap className="h-3.5 w-3.5 shrink-0 text-teal-300/70" />
+                      <GraduationCap className="h-3.5 w-3.5 shrink-0 text-amber/70" />
                       <span className="min-w-0 flex-1 truncate text-[12px] text-zinc-300">
                         {c.title}
                         <span className="text-zinc-600"> · {c.issuer}</span>
@@ -1009,7 +1009,7 @@ export default function PortfolioManagerDrawer({
                     {skills.map((s) => (
                       <span
                         key={s.id}
-                        className="rounded-full border border-[rgba(0,150,180,0.25)] bg-[rgba(0,150,180,0.08)] px-1.5 py-0.5 font-mono text-[9px] text-teal-100/80"
+                        className="rounded-full border border-amber/25 bg-amber/[0.06] px-1.5 py-0.5 font-mono text-[9px] text-bone/80"
                       >
                         {s.name}
                       </span>
@@ -1052,7 +1052,7 @@ export default function PortfolioManagerDrawer({
                     {courses.map((c) => (
                       <span
                         key={c.id}
-                        className="rounded-full border border-[rgba(69,119,201,0.35)] bg-[rgba(69,119,201,0.12)] px-1.5 py-0.5 font-mono text-[9px] text-sky-100/80"
+                        className="rounded-full border border-verdigris/35 bg-verdigris/[0.12] px-1.5 py-0.5 font-mono text-[9px] text-bone/80"
                       >
                         {c.name}
                       </span>
@@ -1124,7 +1124,7 @@ export default function PortfolioManagerDrawer({
                   }}
                   className={`rounded-lg border border-dashed px-3 py-4 text-center transition-colors ${
                     dragging
-                      ? 'border-teal-300/70 bg-[rgba(0,150,180,0.14)]'
+                      ? 'border-amber/70 bg-amber/[0.12]'
                       : 'border-white/12 bg-black/20'
                   }`}
                 >
@@ -1149,7 +1149,7 @@ export default function PortfolioManagerDrawer({
               </div>
 
               {source && (
-                <div className="space-y-3 rounded-xl border border-[rgba(0,150,180,0.25)] bg-[rgba(0,150,180,0.07)] p-3">
+                <div className="space-y-3 rounded-xl border border-amber/25 bg-amber/[0.05] p-3">
                   <SectionTitle
                     right={<Button onClick={() => setSource(null)}>clear</Button>}
                   >
@@ -1169,7 +1169,7 @@ export default function PortfolioManagerDrawer({
                         <dt className="font-mono text-[8.5px] uppercase tracking-[0.18em] text-zinc-600">
                           {k}
                         </dt>
-                        <dd className="mt-0.5 truncate font-mono text-[10.5px] text-teal-100/85" title={v}>
+                        <dd className="mt-0.5 truncate font-mono text-[10.5px] text-bone/85" title={v}>
                           {v}
                         </dd>
                       </div>
@@ -1335,7 +1335,7 @@ export default function PortfolioManagerDrawer({
                 </Button>
 
                 <p className="font-mono text-[9.5px] leading-relaxed text-zinc-600">
-                  Saved to <span className="text-teal-200/70">localStorage['ahzam_portfolio_state_v1']</span>.
+                  Saved to <span className="text-amber/70">localStorage['ahzam_portfolio_state_v1']</span>.
                   An import replaces everything, including the graph wiring; reset restores the
                   seeded portfolio.
                 </p>

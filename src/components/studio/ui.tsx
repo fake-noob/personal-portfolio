@@ -3,11 +3,11 @@ import { Check, Search } from 'lucide-react'
 
 /**
  * Small, dependency-free form primitives for the studio drawer.
- * They only carry the dark glass/teal look; no layout decisions live here.
+ * They only carry the dark glass/amber look; no layout decisions live here.
  */
 
 const inputBase =
-  'w-full rounded-lg border border-[rgba(0,150,180,0.28)] bg-black/45 px-3 py-2 font-mono text-[12px] text-zinc-100 placeholder:text-zinc-600 outline-none transition-colors focus:border-teal-300/70 focus:bg-black/60'
+  'w-full rounded-lg border border-amber/30 bg-black/45 px-3 py-2 font-mono text-[12px] text-bone placeholder:text-slate/60 outline-none transition-colors focus:border-amber/70 focus:bg-black/60'
 
 export function Field({
   label,
@@ -21,7 +21,7 @@ export function Field({
   return (
     <label className="block">
       <span className="mb-1.5 flex items-baseline justify-between gap-2">
-        <span className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-teal-200/70">
+        <span className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-amber/70">
           {label}
         </span>
         {hint && <span className="font-mono text-[9px] text-zinc-600">{hint}</span>}
@@ -94,7 +94,7 @@ export function Button({
 }) {
   const styles: Record<string, string> = {
     primary:
-      'border-teal-300/60 bg-[rgba(0,150,180,0.32)] text-white hover:border-teal-200/80 hover:bg-[rgba(0,150,180,0.46)]',
+      'border-amber/60 bg-amber/[0.24] text-bone hover:border-amber/80 hover:bg-amber/[0.40]',
     ghost:
       'border-white/12 bg-white/[0.04] text-zinc-300 hover:border-white/30 hover:text-white',
     danger:
@@ -151,9 +151,9 @@ export function CheckList({
   }
 
   return (
-    <div className="rounded-xl border border-[rgba(0,150,180,0.18)] bg-black/25 p-2.5">
+    <div className="rounded-xl border border-amber/[0.18] bg-black/25 p-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-teal-200/70">
+        <span className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-amber/70">
           {label}
         </span>
         <span className="font-mono text-[9px] text-zinc-500">
@@ -193,15 +193,15 @@ export function CheckList({
               aria-checked={on}
               onClick={() => toggle(o.id)}
               className={`flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-[11.5px] transition-colors ${
-                on ? 'bg-[rgba(0,150,180,0.18)] text-teal-50' : 'text-zinc-400 hover:bg-white/5'
+                on ? 'bg-amber/[0.14] text-bone' : 'text-zinc-400 hover:bg-white/5'
               }`}
             >
               <span
                 className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border ${
-                  on ? 'border-teal-300/80 bg-teal-400/30' : 'border-white/20'
+                  on ? 'border-amber/80 bg-amber/25' : 'border-white/20'
                 }`}
               >
-                {on && <Check className="h-2.5 w-2.5 text-teal-100" />}
+                {on && <Check className="h-2.5 w-2.5 text-amber" />}
               </span>
               <span className="min-w-0 truncate">{o.label}</span>
             </button>

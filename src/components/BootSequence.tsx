@@ -4,7 +4,7 @@ import { frame, ramp, smooth } from '../three/sceneStore'
 /**
  * Boot sequence, DOM layer.
  *
- * A thin teal hairline draws across the screen first, then hands over to the
+ * A thin amber hairline draws across the screen first, then hands over to the
  * WebGL network (columns ramp in behind the glass — see NeuralNetwork) and
  * finally the intro glass card focuses in (IntroTab). Purely decorative:
  * pointer-events-none, aria-hidden, never blocks input, and skipped entirely
@@ -49,10 +49,10 @@ export default function BootSequence() {
         className="h-px w-[min(78vw,900px)] origin-left"
         style={{
           background:
-            'linear-gradient(90deg, transparent, rgba(0,150,180,0.2) 8%, rgba(150,235,255,0.9) 50%, rgba(0,150,180,0.2) 92%, transparent)',
+            'linear-gradient(90deg, transparent, rgba(217,161,91,0.2) 8%, rgba(233,226,211,0.9) 50%, rgba(217,161,91,0.2) 92%, transparent)',
           transform: 'scaleX(0)',
           opacity: 0,
-          boxShadow: '0 0 12px rgba(0,180,210,0.45)',
+          boxShadow: '0 0 12px rgba(217,161,91,0.45)',
         }}
       />
     </div>

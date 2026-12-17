@@ -199,8 +199,60 @@ function subscribe(l: Listener) {
 /** Select an output node (or null to clear). Drives camera focus + glow. */
 export function selectProject(id: string | null) {
   frame.orbitActive = 0 // any selection change returns the camera to the rig
-  if (frame.selectedId === id) return
+  const hadHighlight = clearGraphHighlight()
+  if (frame.selectedId === id) {
+    if (hadHighlight) emit()
+    return
+  }
   frame.selectedId = id
+  emit()
+}
+
+/* ------------------------------------------------------------------ */
+/* Graph highlight — search / recruiter focus over many nodes at once  */
+/* ------------------------------------------------------------------ */
+
+export interface GraphHighlightInput {
+  key: string
+  nodeIds: string[]
+  edgeIds: number[]
+  /** true = fly the camera to frame the highlighted nodes */
+  frame?: boolean
+}
+
+/** Mutable snapshot read inside the render loop + via useSceneValue(version). */
+export const graphHighlight = {
+  key: null as string | null,
+  nodeIds: [] as string[],
+  edgeIds: [] as number[],
+  frame: true,
+  version: 0,
+}
+
+/** Clear the highlight; returns true if anything was cleared. */
+function clearGraphHighlight(): boolean {
+  if (graphHighlight.key === null) return false
+  graphHighlight.key = null
+  graphHighlight.nodeIds = []
+  graphHighlight.edgeIds = []
+  graphHighlight.frame = true
+  graphHighlight.version++
+  return true
+}
+
+/** Set or clear the multi-node highlight (search / recruiter mode). */
+export function setGraphHighlight(next: GraphHighlightInput | null): void {
+  if (next === null) {
+    if (clearGraphHighlight()) emit()
+    return
+  }
+  graphHighlight.key = next.key
+  graphHighlight.nodeIds = next.nodeIds
+  graphHighlight.edgeIds = next.edgeIds
+  graphHighlight.frame = next.frame !== false
+  graphHighlight.version++
+  frame.orbitActive = 0
+  if (frame.selectedId) frame.selectedId = null
   emit()
 }
 
@@ -286,13 +338,14 @@ export function advanceBoot(delta: number) {
   }
 }
 
-/** Switch tabs: clears the selection and hands the camera back to the rig. */
+/** Switch tabs: clears the selection / highlight and hands the camera back to the rig. */
 export function setTab(tab: number) {
   const t = tab < 0 ? 0 : tab > TAB_COUNT - 1 ? TAB_COUNT - 1 : tab
   if (frame.tab === t) return
   if (frame.selectedId) {
     frame.selectedId = null
   }
+  clearGraphHighlight()
   frame.orbitActive = 0
   frame.focusBlend = 0
   frame.tab = t

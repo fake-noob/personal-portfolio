@@ -7,7 +7,7 @@ import ParticlePortrait from '../ParticlePortrait'
 /**
  * Tab 0 — Introduction.
  * A centered glassmorphism container, side-by-side layout: rounded-square
- * profile image with a glowing teal border + the intro copy.
+ * profile image with a glowing amber border + the intro copy.
  * The neural network sits far behind this glass, blurred and rotating.
  *
  * Every string here comes from the live store, so editing the profile (name,
@@ -53,18 +53,18 @@ export default function IntroTab() {
         ref={cardRef}
         className="glass pointer-events-auto flex w-full max-w-4xl flex-col items-center gap-7 rounded-[28px] p-7 sm:flex-row sm:gap-9 sm:p-10"
       >
-        {/* Profile image — frosted frame, teal glow; a particle cloud draws
+        {/* Profile image — frosted frame, amber glow; a particle cloud draws
             over the slot in its own small canvas (falls back to the plain img
             for reduced motion / low quality / load errors). */}
-        <div className="shrink-0 rounded-2xl border border-[rgba(0,150,180,0.5)] bg-[rgba(0,150,180,0.1)] p-1.5 shadow-[0_0_55px_rgba(0,150,180,0.28)] backdrop-blur-xl">
+        <div className="shrink-0 rounded-2xl border border-amber/50 bg-amber/[0.08] p-1.5 shadow-[0_0_55px_rgba(217,161,91,0.28)] backdrop-blur-xl">
           <ParticlePortrait photo={profile.photo} alt={profile.name} />
         </div>
 
         <div className="min-w-0 text-center sm:text-left">
-          <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-teal-300/70">
+          <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-amber/70">
             <ScrambleText text={KICKER} delay={60} ms={700} />
           </p>
-          <h1 className="mt-2 text-balance break-words text-3xl font-bold tracking-tight text-zinc-50 sm:text-4xl">
+          <h1 className="mt-2 text-balance break-words text-3xl font-bold tracking-tight text-bone sm:text-4xl">
             <ScrambleText text={profile.name} delay={320} ms={1000} />
           </h1>
           <p className="mt-1 break-words font-mono text-xs uppercase tracking-[0.22em] text-zinc-500">

@@ -85,7 +85,7 @@ export default function OwnerGate({
         initial={{ opacity: 0, y: 14, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-        className="relative w-full max-w-sm rounded-[22px] border border-[rgba(0,150,180,0.3)] bg-[#03070d]/95 p-6 shadow-[0_30px_90px_rgba(0,0,0,0.7)] backdrop-blur-2xl"
+        className="relative w-full max-w-sm rounded-[22px] border border-amber/30 bg-bg/95 p-6 shadow-[0_30px_90px_rgba(0,0,0,0.7)] backdrop-blur-2xl"
       >
         <button
           type="button"
@@ -97,11 +97,11 @@ export default function OwnerGate({
         </button>
 
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[rgba(0,150,180,0.35)] bg-[rgba(0,150,180,0.14)]">
-            <LockKeyhole className="h-4 w-4 text-teal-200" />
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber/35 bg-amber/[0.10]">
+            <LockKeyhole className="h-4 w-4 text-amber" />
           </span>
           <div>
-            <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-teal-300/70">
+            <p className="font-mono text-[9px] uppercase tracking-[0.3em] text-amber/70">
               Owner mode
             </p>
             <h2 className="text-[15px] font-semibold tracking-tight text-zinc-50">
@@ -130,7 +130,7 @@ export default function OwnerGate({
             }}
           >
             <label className="block">
-              <span className="mb-1.5 block font-mono text-[9.5px] uppercase tracking-[0.22em] text-teal-200/70">
+              <span className="mb-1.5 block font-mono text-[9.5px] uppercase tracking-[0.22em] text-amber/70">
                 Passphrase
               </span>
               <div className="relative">
@@ -143,7 +143,7 @@ export default function OwnerGate({
                   placeholder="••••••••"
                   autoComplete="current-password"
                   spellCheck={false}
-                  className="w-full rounded-lg border border-[rgba(0,150,180,0.28)] bg-black/50 py-2 pl-8 pr-3 font-mono text-[12px] text-zinc-100 placeholder:text-zinc-700 outline-none transition-colors focus:border-teal-300/70"
+                  className="w-full rounded-lg border border-amber/30 bg-black/50 py-2 pl-8 pr-3 font-mono text-[12px] text-bone placeholder:text-zinc-700 outline-none transition-colors focus:border-amber/70"
                 />
               </div>
             </label>
@@ -155,7 +155,7 @@ export default function OwnerGate({
             <button
               type="submit"
               disabled={busy || !value.trim()}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-teal-300/60 bg-[rgba(0,150,180,0.3)] px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.2em] text-white transition-colors hover:bg-[rgba(0,150,180,0.46)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-amber/60 bg-amber/[0.24] px-3 py-2 font-mono text-[10.5px] uppercase tracking-[0.2em] text-bone transition-colors hover:bg-amber/[0.40] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <LockKeyhole className="h-3 w-3" />}
               unlock

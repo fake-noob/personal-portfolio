@@ -17,7 +17,7 @@ export default function TabControls({
   const atBottom = tab === TAB_COUNT - 1
 
   const btn =
-    'flex h-9 w-9 items-center justify-center rounded-full border border-[rgba(0,150,180,0.3)] bg-[rgba(0,150,180,0.12)] text-teal-200/90 backdrop-blur-xl transition-all duration-300 hover:border-[rgba(0,150,180,0.6)] hover:bg-[rgba(0,150,180,0.22)] hover:text-white disabled:pointer-events-none disabled:opacity-25'
+    'flex h-9 w-9 items-center justify-center rounded-full border border-amber/30 bg-amber/[0.10] text-bone/85 backdrop-blur-xl transition-all duration-300 hover:border-amber/60 hover:bg-amber/[0.18] hover:text-bone disabled:pointer-events-none disabled:opacity-25'
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 pb-5">
@@ -49,7 +49,7 @@ export default function TabControls({
               <span
                 key={name}
                 className={`h-1 rounded-full transition-all duration-300 ${
-                  i === tab ? 'w-4 bg-teal-400/80' : 'w-1 bg-zinc-700'
+                  i === tab ? 'w-4 bg-amber/80' : 'w-1 bg-bone/20'
                 }`}
               />
             ))}

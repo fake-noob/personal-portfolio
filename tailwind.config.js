@@ -5,13 +5,21 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Outfit', 'ui-sans-serif', 'system-ui', 'sans-serif'],
-        display: ['Outfit', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['"Instrument Serif"', 'Fraunces', 'ui-serif', 'Georgia', 'serif'],
+        display: ['"Instrument Serif"', 'Fraunces', 'ui-serif', 'Georgia', 'serif'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        ink: '#09090b',
-        card: 'rgba(0, 150, 180, 0.15)',
+        // Tungsten & Bone — the single palette. No literals in components.
+        bg: {
+          DEFAULT: '#0b0907',
+          1: '#14100c',
+        },
+        bone: '#e9e2d3',
+        amber: '#d9a15b',
+        oxide: '#a4492f',
+        verdigris: '#5f8f84',
+        slate: '#8a9aa6',
       },
       keyframes: {
         marquee: {

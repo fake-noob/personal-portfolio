@@ -28,7 +28,7 @@ interface Pose {
  */
 const POSES: Pose[] = [
   { x: 0, y: 0.4, z: 26, tx: 0, ty: 0, tz: 0 }, // 0 intro (mini network, blurred)
-  { x: 0, y: 0, z: 17, tx: 0, ty: 0, tz: 0 }, // 1 network (sharp, centered)
+  { x: 0, y: 0, z: 20.5, tx: 0, ty: 0, tz: 0 }, // 1 network (sharp, centered)
   { x: 0, y: 1.6, z: 32, tx: 0, ty: 0.4, tz: 0 }, // 2 experiences (mini bg)
   { x: 0, y: -1.4, z: 34, tx: 0, ty: -0.2, tz: 0 }, // 3 projects (mini bg)
   { x: 0, y: 0.4, z: 32, tx: 0, ty: 0, tz: 0 }, // 4 certifications (no network)
@@ -54,8 +54,9 @@ export default function CameraRig() {
   useFrame((state, delta) => {
     const cam = state.camera as THREE.PerspectiveCamera
     const f = frame
-    const k = 1 - Math.pow(0.0015, delta) // frame-rate independent damping
-    const pK = Math.min(1, delta * 6)
+    // Reduced motion snaps straight to the pose instead of gliding.
+    const k = REDUCED_MOTION ? 1 : 1 - Math.pow(0.0015, delta)
+    const pK = REDUCED_MOTION ? 1 : Math.min(1, delta * 6)
 
     // First-load boot sequence: advances once per frame until it reaches 1.
     advanceBoot(delta)
@@ -63,9 +64,9 @@ export default function CameraRig() {
     // Tab-change pulse: decay the kick once per frame (Effects + fov read it).
     fx.kick = REDUCED_MOTION ? 0 : Math.max(0, fx.kick - delta * 1.6)
 
-    // A brief FOV lunge — the camera "warps" forward as the new tab lands.
+    // A brief FOV lunge — halved for the shutter transition.
     const baseFov = 50
-    const wantFov = baseFov + fx.kick * 9
+    const wantFov = baseFov + fx.kick * 4.5
     if (Math.abs(cam.fov - wantFov) > 0.001) {
       cam.fov = wantFov
       cam.updateProjectionMatrix()
@@ -80,9 +81,9 @@ export default function CameraRig() {
 
     const pose = POSES[f.tab] ?? POSES[0]
 
-    // Narrow viewports need to pull back so all four columns stay framed.
+    // Narrow viewports need to pull back so the constellation stays framed.
     const aspect = state.viewport.aspect || 1.7
-    const zScale = Math.max(1, 1.75 / aspect)
+    const zScale = Math.max(1, 1.15 / aspect)
 
     // ---- pointer parallax ----
     const pStr = f.parallaxStrength * (1 - f.focusBlend * 0.85)

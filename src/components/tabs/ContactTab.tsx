@@ -85,10 +85,10 @@ export default function ContactTab() {
             transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
-          <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-teal-300/70">
+          <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-amber/70">
             06 — Contact &amp; Resumes
           </p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-zinc-50">
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-bone">
             Let&apos;s build something
           </h2>
           <p className="mt-1 text-sm text-zinc-400">
@@ -106,7 +106,7 @@ export default function ContactTab() {
                 rel="noopener noreferrer"
                 aria-label={label}
                 data-magnet
-                className="group flex h-12 w-12 items-center justify-center rounded-2xl border border-[rgba(0,150,180,0.35)] bg-[rgba(0,150,180,0.14)] text-teal-200 transition-colors duration-300 hover:border-[rgba(0,150,180,0.7)] hover:text-white"
+                className="group flex h-12 w-12 items-center justify-center rounded-2xl border border-amber/35 bg-amber/[0.10] text-amber transition-colors duration-300 hover:border-amber/70 hover:text-bone"
                 style={{ transition: 'transform 260ms cubic-bezier(0.22,1,0.36,1), border-color 300ms, color 300ms' }}
               >
                 <Icon className="h-5 w-5" />
@@ -135,14 +135,14 @@ export default function ContactTab() {
                   href={r.file}
                   download
                   data-magnet
-                  className="flex items-center justify-between rounded-xl border border-[rgba(0,150,180,0.3)] bg-[rgba(0,150,180,0.12)] px-4 py-3 text-sm font-medium text-zinc-100 transition-colors duration-300 hover:border-[rgba(0,150,180,0.7)] hover:bg-[rgba(0,150,180,0.2)]"
+                  className="flex items-center justify-between rounded-xl border border-amber/30 bg-amber/[0.08] px-4 py-3 text-sm font-medium text-bone/90 transition-colors duration-300 hover:border-amber/70 hover:bg-amber/[0.16]"
                   style={{ transition: 'transform 260ms cubic-bezier(0.22,1,0.36,1), border-color 300ms, background-color 300ms' }}
                 >
                   <span className="inline-flex items-center gap-2.5">
-                    <Download className="h-4 w-4 text-teal-300" />
+                    <Download className="h-4 w-4 text-amber" />
                     {r.label}
                   </span>
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-teal-300/70">
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-amber/70">
                     PDF
                   </span>
                 </a>

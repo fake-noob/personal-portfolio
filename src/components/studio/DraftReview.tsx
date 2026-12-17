@@ -139,10 +139,10 @@ export default function DraftReview({
   const edges = edited.items.reduce((sum, item) => sum + item.wired.length, 0)
 
   return (
-    <div className="space-y-3 rounded-xl border border-teal-300/35 bg-[rgba(0,150,180,0.1)] p-3">
+    <div className="space-y-3 rounded-xl border border-amber/35 bg-amber/[0.06] p-3">
       <SectionTitle
         right={
-          <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-teal-200/70">
+          <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-amber/70">
             {edited.model ?? edited.source.kind}
           </span>
         }
@@ -151,7 +151,7 @@ export default function DraftReview({
       </SectionTitle>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="rounded-full border border-teal-300/50 bg-[rgba(0,150,180,0.22)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.16em] text-teal-50">
+        <span className="rounded-full border border-amber/50 bg-amber/[0.18] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.16em] text-bone">
           {SECTION_LABEL[edited.targetSection]}
         </span>
         {edited.updatesExisting && (
@@ -185,7 +185,7 @@ export default function DraftReview({
                     className={`rounded px-1 font-mono text-[8px] uppercase tracking-[0.12em] ${
                       item.id
                         ? 'border border-amber-300/40 bg-amber-400/10 text-amber-100/85'
-                        : 'border border-teal-300/45 bg-[rgba(0,150,180,0.2)] text-teal-100'
+                        : 'border border-amber/45 bg-amber/[0.16] text-bone'
                     }`}
                   >
                     {item.id ? 'update' : 'create'}
@@ -296,7 +296,7 @@ export default function DraftReview({
               {/* selected links, always visible */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-teal-200/70">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-amber/70">
                     network links
                   </span>
                   <span className="font-mono text-[9px] text-zinc-600">
@@ -315,7 +315,7 @@ export default function DraftReview({
                         type="button"
                         title="Remove this link"
                         onClick={() => setWired(index, item.wired.filter((w) => w !== id))}
-                        className="group inline-flex items-center gap-1 rounded-full border border-teal-300/40 bg-[rgba(0,150,180,0.16)] px-1.5 py-0.5 font-mono text-[8.5px] text-teal-100 transition-colors hover:border-rose-300/50 hover:bg-rose-500/15 hover:text-rose-100"
+                        className="group inline-flex items-center gap-1 rounded-full border border-amber/40 bg-amber/[0.12] px-1.5 py-0.5 font-mono text-[8.5px] text-bone transition-colors hover:border-rose-300/50 hover:bg-rose-500/15 hover:text-rose-100"
                       >
                         {nodeLabel(id)}
                         <Trash2 className="h-2.5 w-2.5 opacity-40 group-hover:opacity-100" />
@@ -341,7 +341,7 @@ export default function DraftReview({
 
       {(edited.newSkills.length > 0 || edited.newCourses.length > 0) && (
         <div className="space-y-1.5">
-          <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-teal-200/70">
+          <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-amber/70">
             new graph nodes
           </span>
           <div className="flex flex-wrap gap-1">
@@ -351,7 +351,7 @@ export default function DraftReview({
                 type="button"
                 title="Do not add this skill"
                 onClick={() => dropNewNode('skill', name)}
-                className="inline-flex items-center gap-1 rounded-full border border-teal-300/45 bg-[rgba(0,150,180,0.18)] px-1.5 py-0.5 font-mono text-[8.5px] text-teal-100 hover:border-rose-300/50 hover:bg-rose-500/15"
+                className="inline-flex items-center gap-1 rounded-full border border-amber/45 bg-amber/[0.14] px-1.5 py-0.5 font-mono text-[8.5px] text-bone hover:border-rose-300/50 hover:bg-rose-500/15"
               >
                 <Plus className="h-2.5 w-2.5" /> skill · {name}
               </button>
@@ -362,7 +362,7 @@ export default function DraftReview({
                 type="button"
                 title="Do not add this course"
                 onClick={() => dropNewNode('course', name)}
-                className="inline-flex items-center gap-1 rounded-full border border-sky-300/40 bg-[rgba(69,119,201,0.16)] px-1.5 py-0.5 font-mono text-[8.5px] text-sky-100 hover:border-rose-300/50 hover:bg-rose-500/15"
+                className="inline-flex items-center gap-1 rounded-full border border-verdigris/40 bg-verdigris/[0.14] px-1.5 py-0.5 font-mono text-[8.5px] text-bone/90 hover:border-rose-300/50 hover:bg-rose-500/15"
               >
                 <Plus className="h-2.5 w-2.5" /> course · {name}
               </button>

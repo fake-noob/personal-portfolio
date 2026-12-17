@@ -28,7 +28,7 @@ export default function StudioTrigger({
         onClick={onOpen}
         aria-label="Owner sign-in"
         title="Owner sign-in"
-        className={`${pill} border-white/10 bg-white/[0.05] px-2.5 py-2 text-zinc-500 hover:border-[rgba(0,150,180,0.5)] hover:text-teal-200`}
+        className={`${pill} border-white/10 bg-white/[0.05] px-2.5 py-2 text-zinc-500 hover:border-amber/50 hover:text-amber`}
       >
         <Lock className="h-3.5 w-3.5" />
       </button>
@@ -50,7 +50,7 @@ export default function StudioTrigger({
         type="button"
         onClick={onOpen}
         aria-label="Open the portfolio studio"
-        className="pointer-events-auto flex items-center gap-2 rounded-full border border-[rgba(0,150,180,0.35)] bg-[rgba(0,150,180,0.14)] px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-teal-100/90 backdrop-blur-xl transition-all duration-300 hover:border-[rgba(0,150,180,0.7)] hover:bg-[rgba(0,150,180,0.26)] hover:text-white"
+        className="pointer-events-auto flex items-center gap-2 rounded-full border border-amber/35 bg-amber/[0.10] px-3.5 py-2 font-mono text-[10px] uppercase tracking-[0.2em] text-bone/90 backdrop-blur-xl transition-all duration-300 hover:border-amber/70 hover:bg-amber/[0.20] hover:text-bone"
       >
         <SlidersHorizontal className="h-3.5 w-3.5" />
         edit / add

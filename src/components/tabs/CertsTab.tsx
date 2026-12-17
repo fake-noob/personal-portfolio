@@ -110,7 +110,7 @@ export default function CertsTab() {
       onPointerDown={onMove}
     >
       <div className="mx-auto w-full max-w-5xl">
-        <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-teal-300/70">
+        <p className="font-mono text-[10px] uppercase tracking-[0.35em] text-amber/70">
           <ScrambleText text={KICKER} delay={40} ms={650} />
         </p>
         <h2 className="mt-1 text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
@@ -146,19 +146,19 @@ export default function CertsTab() {
                     ref={(el) => {
                       cards.current[idx] = el
                     }}
-                    className="cert-card group relative rounded-2xl border bg-[rgba(0,150,180,0.14)] p-4 backdrop-blur-xl"
+                    className="cert-card group relative rounded-2xl border bg-amber/[0.08] p-4 backdrop-blur-xl"
                     style={{ ['--lit' as string]: 0 }}
                   >
                     <div className="flex items-center gap-2">
-                      <ShieldCheck className="h-4 w-4 text-teal-300" />
-                      <span className="font-mono text-[8.5px] uppercase tracking-[0.24em] text-teal-200/60">
+                      <ShieldCheck className="h-4 w-4 text-amber" />
+                      <span className="font-mono text-[8.5px] uppercase tracking-[0.24em] text-bone/60">
                         certified
                       </span>
                     </div>
                     <h3 className="mt-2 text-[13.5px] font-medium leading-snug text-zinc-50">
                       {c.title}
                     </h3>
-                    <p className="cert-issuer mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-teal-200/80">
+                    <p className="cert-issuer mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-amber/80">
                       {c.issuer}
                     </p>
                   </article>
@@ -176,7 +176,7 @@ export default function CertsTab() {
         <div
           className="pointer-events-none absolute inset-0 z-10"
           style={{
-            background: 'rgba(1, 3, 8, 0.955)',
+            background: 'rgba(11, 9, 7, 0.955)',
             maskImage: `radial-gradient(circle ${BEAM}px at var(--fx, 50%) var(--fy, 42%), transparent 0%, transparent ${CLEAR}%, black 96%)`,
             WebkitMaskImage: `radial-gradient(circle ${BEAM}px at var(--fx, 50%) var(--fy, 42%), transparent 0%, transparent ${CLEAR}%, black 96%)`,
             maskRepeat: 'no-repeat',
@@ -184,11 +184,11 @@ export default function CertsTab() {
           }}
         />
 
-        {/* teal halo + warm edge inside the beam */}
+        {/* amber halo + warm edge inside the beam */}
         <div
           className="pointer-events-none absolute inset-0 z-20 mix-blend-screen"
           style={{
-            background: `radial-gradient(circle ${BEAM * 0.86}px at var(--fx, 50%) var(--fy, 42%), rgba(0,150,180,0.17), rgba(0,150,180,0.05) 54%, transparent 78%)`,
+            background: `radial-gradient(circle ${BEAM * 0.86}px at var(--fx, 50%) var(--fy, 42%), rgba(var(--amber-rgb), 0.17), rgba(var(--amber-rgb), 0.05) 54%, transparent 78%)`,
           }}
         />
 
@@ -197,7 +197,7 @@ export default function CertsTab() {
           className="pointer-events-none absolute inset-0 z-20"
           style={{
             backgroundImage:
-              'radial-gradient(1.5px 1.5px at 20% 30%, rgba(220,245,255,0.9), transparent), radial-gradient(1px 1px at 63% 68%, rgba(220,245,255,0.7), transparent), radial-gradient(1.5px 1.5px at 82% 22%, rgba(190,240,255,0.65), transparent), radial-gradient(1px 1px at 38% 78%, rgba(220,245,255,0.75), transparent), radial-gradient(1px 1px at 55% 18%, rgba(220,245,255,0.55), transparent)',
+              'radial-gradient(1.5px 1.5px at 20% 30%, rgba(var(--bone-rgb), 0.9), transparent), radial-gradient(1px 1px at 63% 68%, rgba(var(--bone-rgb), 0.7), transparent), radial-gradient(1.5px 1.5px at 82% 22%, rgba(var(--amber-rgb), 0.65), transparent), radial-gradient(1px 1px at 38% 78%, rgba(var(--bone-rgb), 0.75), transparent), radial-gradient(1px 1px at 55% 18%, rgba(var(--bone-rgb), 0.55), transparent)',
             maskImage: `radial-gradient(circle ${BEAM * 0.8}px at var(--fx, 50%) var(--fy, 42%), black 0%, transparent 72%)`,
             WebkitMaskImage: `radial-gradient(circle ${BEAM * 0.8}px at var(--fx, 50%) var(--fy, 42%), black 0%, transparent 72%)`,
             mixBlendMode: 'screen',

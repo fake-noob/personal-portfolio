@@ -9,7 +9,7 @@ import {
   Vignette,
 } from '@react-three/postprocessing'
 import * as THREE from 'three'
-import { frame, fx, selectProject, setTab, useSceneValue, useQuality, qualityDebug, sampleFrameTime, type QualityTier } from './sceneStore'
+import { frame, fx, selectProject, setGraphHighlight, setTab, useSceneValue, useQuality, qualityDebug, sampleFrameTime, type QualityTier } from './sceneStore'
 import { getNetworkGraph, useNetworkGraph } from './networkData'
 import { tabDim } from './CameraRig'
 import FluidBackground from './FluidBackground'
@@ -52,10 +52,10 @@ function Lights() {
 
   return (
     <>
-      <ambientLight ref={ambient} intensity={1.0} color="#c9d8ff" />
-      <directionalLight ref={key} position={[6, 9, 12]} intensity={1.7} color="#e8f1ff" />
-      <pointLight ref={fill} position={[0, 1, 6]} intensity={16} distance={34} decay={2} color="#2e6f8e" />
-      <pointLight position={[-8, -2, 4]} intensity={9} distance={30} decay={2} color="#355f96" />
+      <ambientLight ref={ambient} intensity={1.0} color="#ffd9a8" />
+      <directionalLight ref={key} position={[6, 9, 12]} intensity={1.7} color="#ffe3c0" />
+      <pointLight ref={fill} position={[0, 1, 6]} intensity={16} distance={34} decay={2} color="#d9a15b" />
+      <pointLight position={[-8, -2, 4]} intensity={9} distance={30} decay={2} color="#a4492f" />
       {/* the swinging interrogation bulb lives in NeuralNetwork's rig */}
     </>
   )
@@ -81,23 +81,26 @@ function Effects() {
   // Hovering a project / stepping an experience sharpens the subgraph it
   // lights, so the background mini-network responds to the foreground UI.
   const blurred = tab !== 1 && !(selected && (tab === 2 || tab === 3))
-  const baseBloom = blurred ? 0.55 : 0.8
+  const baseBloom = blurred ? 0.5 : 0.72
   const canDof = tier === 'high'
   const canCa = tier !== 'low'
 
-  // Tab-change pulse: chromatic aberration spikes and decays with fx.kick,
-  // while bloom flares then settles back to the branch's resting intensity.
+  // Tab-change pulse: a very brief exposure dip (bloom down, then back up)
+  // during the shutter open. Chromatic aberration stays near zero (the effect
+  // remains for the low-tier-off logic, just weaker).
   const bloomRef = useRef<{ intensity: number } | null>(null)
   const caRef = useRef<{ offset: THREE.Vector2 } | null>(null)
   const caOffset = useMemo(() => new THREE.Vector2(0, 0), [])
 
   useFrame(() => {
     const k = fx.kick * fx.kick
-    const x = k * 0.006
-    const y = k * 0.004
+    const x = k * 0.0006
+    const y = k * 0.0004
     caOffset.set(x, y)
     if (caRef.current?.offset) caRef.current.offset.set(x, y)
-    if (bloomRef.current) bloomRef.current.intensity = baseBloom + k * 1.4
+    // kick 1 → 0: dip rises then falls (one brief exposure dip)
+    const dip = Math.sin(Math.min(1, Math.max(0, 1 - fx.kick)) * Math.PI)
+    if (bloomRef.current) bloomRef.current.intensity = baseBloom * (1 - 0.55 * dip)
   })
 
   const pipeline = focused ? 'focused' : blurred ? 'blurred' : 'sharp'
@@ -132,7 +135,7 @@ function Effects() {
       ref={bloomRef as never}
       mipmapBlur
       intensity={baseBloom}
-      luminanceThreshold={blurred ? 0.6 : 0.55}
+      luminanceThreshold={blurred ? 0.64 : 0.6}
       luminanceSmoothing={0.15}
     />,
     <Vignette key="vignette" eskil={false} offset={0.18} darkness={0.62} />,
@@ -182,6 +185,7 @@ function DebugBridge() {
     w.__THREE = THREE
     w.__setTab = setTab
     w.__select = selectProject
+    w.__setHighlight = setGraphHighlight
     w.__quality = qualityDebug
   }, [scene, camera, gl, graph])
   return null
@@ -273,27 +277,27 @@ export default function SceneCanvas() {
           minPolarAngle={0.15}
           maxPolarAngle={Math.PI - 0.15}
         />
-        <color attach="background" args={['#020813']} />
+        <color attach="background" args={['#0b0907']} />
         <Suspense fallback={null}>
           <FluidBackground />
           <Lights />
           <CameraRig />
           <NeuralNetwork />
           <Environment resolution={128} frames={1}>
-            <Lightformer intensity={1.1} position={[0, 4, -6]} scale={[10, 4, 1]} color="#8fd3ff" />
+            <Lightformer intensity={1.0} position={[0, 4, -6]} scale={[10, 4, 1]} color="#ffd9a8" />
             <Lightformer
-              intensity={0.9}
+              intensity={0.7}
               position={[-5, 0, 2]}
               rotation-y={Math.PI / 2}
               scale={[8, 5, 1]}
-              color="#1e3a6e"
+              color="#a4492f"
             />
             <Lightformer
-              intensity={0.7}
+              intensity={0.6}
               position={[5, -2, 2]}
               rotation-y={-Math.PI / 2}
               scale={[8, 5, 1]}
-              color="#008080"
+              color="#5f8f84"
             />
           </Environment>
         </Suspense>

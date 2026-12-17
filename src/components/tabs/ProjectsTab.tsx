@@ -48,10 +48,10 @@ export default function ProjectsTab() {
         {/* bento grid */}
         <div className="pointer-events-auto flex min-w-0 flex-1 flex-col">
           <div className="mb-3">
-            <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-teal-300/70">
+            <p className="font-mono text-[10px] uppercase tracking-[0.32em] text-amber/70">
               <ScrambleText text={KICKER} delay={40} ms={650} />
             </p>
-            <h2 className="mt-1 text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-bone sm:text-3xl">
               Things I&apos;ve shipped
             </h2>
             <p className="mt-1.5 font-mono text-[10px] text-zinc-600">
@@ -82,13 +82,13 @@ export default function ProjectsTab() {
                   onClick={() => setOpenId(on ? null : p.id)}
                   className={`${tileSpan(p)} group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 sm:p-4 ${
                     on
-                      ? 'border-teal-300/55 bg-[rgba(0,150,180,0.18)] shadow-[0_0_40px_rgba(0,150,180,0.18)]'
-                      : 'border-[rgba(0,150,180,0.18)] bg-[rgba(4,12,24,0.55)] hover:border-teal-300/40 hover:bg-[rgba(0,150,180,0.12)]'
+                      ? 'border-amber/55 bg-amber/[0.12] shadow-[0_0_40px_rgba(217,161,91,0.18)]'
+                      : 'border-amber/[0.16] bg-bg-1/[0.55] hover:border-amber/40 hover:bg-amber/[0.08]'
                   } backdrop-blur-xl`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="break-words text-[13px] font-semibold leading-tight text-zinc-50 sm:text-[15px]">
+                      <h3 className="break-words text-[13px] font-semibold leading-tight text-bone sm:text-[15px]">
                         {p.title}
                       </h3>
                       <p className="mt-1 line-clamp-2 font-mono text-[9px] leading-relaxed text-zinc-500">
@@ -97,7 +97,7 @@ export default function ProjectsTab() {
                     </div>
                     <ArrowUpRight
                       className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ${
-                        on ? 'text-teal-200' : 'text-zinc-600 group-hover:text-zinc-400'
+                        on ? 'text-amber' : 'text-zinc-600 group-hover:text-zinc-400'
                       }`}
                     />
                   </div>
@@ -106,7 +106,7 @@ export default function ProjectsTab() {
                     {p.tech.slice(0, p.span === 'large' ? 5 : 3).map((t) => (
                       <span
                         key={t}
-                        className="rounded-full border border-[rgba(0,150,180,0.25)] bg-[rgba(0,150,180,0.07)] px-1.5 py-0.5 font-mono text-[8.5px] text-teal-100/70"
+                        className="rounded-full border border-amber/25 bg-amber/[0.06] px-1.5 py-0.5 font-mono text-[8.5px] text-bone/70"
                       >
                         {t}
                       </span>
@@ -132,7 +132,7 @@ export default function ProjectsTab() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="break-words text-base font-semibold leading-snug text-zinc-50">
+                    <h3 className="break-words text-base font-semibold leading-snug text-bone">
                       {open.title}
                     </h3>
                     <p className="mt-1 break-words font-mono text-[9px] uppercase tracking-[0.16em] text-zinc-500">
@@ -162,7 +162,7 @@ export default function ProjectsTab() {
                   {open.tech.map((t) => (
                     <span
                       key={t}
-                      className="rounded-full border border-[rgba(0,150,180,0.3)] bg-[rgba(0,150,180,0.1)] px-2 py-0.5 font-mono text-[9px] text-teal-100/85"
+                      className="rounded-full border border-amber/30 bg-amber/[0.08] px-2 py-0.5 font-mono text-[9px] text-bone/85"
                     >
                       {t}
                     </span>
@@ -189,7 +189,7 @@ export default function ProjectsTab() {
                     href={open.github}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-3 inline-flex items-center gap-1.5 self-start rounded-full border border-[rgba(0,150,180,0.3)] bg-[rgba(0,150,180,0.1)] px-3 py-1.5 font-mono text-[10px] text-teal-100/85 transition-colors hover:border-teal-300/60 hover:text-white"
+                    className="mt-3 inline-flex items-center gap-1.5 self-start rounded-full border border-amber/30 bg-amber/[0.08] px-3 py-1.5 font-mono text-[10px] text-bone/85 transition-colors hover:border-amber/60 hover:text-bone"
                   >
                     <Github className="h-3 w-3" /> repository
                   </a>

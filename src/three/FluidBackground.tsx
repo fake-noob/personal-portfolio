@@ -5,9 +5,9 @@ import { frame } from './sceneStore'
 
 /**
  * Fullscreen fluid-gradient shader background.
- * Domain-warped FBM noise over the global black → midnight-blue (#020813)
- * gradient with muted teal / deep-blue wisps, dimmed when the active tab
- * drops the global lighting (Tab 3 is fully lights-out).
+ * Domain-warped FBM noise over the warm ink gradient (Tungsten & Bone) with
+ * low-intensity amber / verdigris wisps, dimmed when the active tab drops the
+ * global lighting (Tab 4 is fully lights-out).
  */
 
 const vertexShader = /* glsl */ `
@@ -24,11 +24,11 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uAccent;
   uniform float uDim;
 
-  // Palette: black → midnight #020813 gradient with muted teal / deep-blue wisps
-  const vec3 BLACK     = vec3(0.0,    0.0,    0.0);
-  const vec3 MIDNIGHT  = vec3(0.008,  0.031,  0.075);
-  const vec3 TEAL_WISP = vec3(0.0,    0.180,  0.220);
-  const vec3 BLUE_WISP = vec3(0.055,  0.118,  0.240);
+  // Palette: warm ink gradient with amber / verdigris wisps
+  const vec3 INK_TOP  = vec3(0.043, 0.035, 0.027); // #0b0907
+  const vec3 INK_BOT  = vec3(0.078, 0.063, 0.047); // #14100c
+  const vec3 AMBER    = vec3(0.851, 0.631, 0.357); // #d9a15b
+  const vec3 VERDIGRIS = vec3(0.373, 0.561, 0.518); // #5f8f84
 
   // Simplex-style value noise
   float hash(vec2 p) {
@@ -79,18 +79,18 @@ const fragmentShader = /* glsl */ `
     );
     float f = fbm(p * 1.5 + 3.2 * r);
 
-    // Global background gradient: pure black (top) → midnight #020813 (bottom)
-    vec3 col = mix(BLACK, MIDNIGHT, 1.0 - uv.y);
+    // Global background gradient: warm ink top → deeper warm ink bottom
+    vec3 col = mix(INK_TOP, INK_BOT, 1.0 - uv.y);
 
-    // Muted teal + deep-blue wisps flowing through the warped field
-    col = mix(col, TEAL_WISP, smoothstep(0.35, 0.95, f) * 0.65);
-    col = mix(col, BLUE_WISP, smoothstep(0.40, 1.0, r.y * 0.85 + 0.2 * f) * 0.55);
+    // Low-intensity amber + verdigris wisps flowing through the warped field
+    col = mix(col, AMBER, smoothstep(0.35, 0.95, f) * 0.14);
+    col = mix(col, VERDIGRIS, smoothstep(0.40, 1.0, r.y * 0.85 + 0.2 * f) * 0.16);
 
-    // Persona accent bleed (subtle, so the toggle tints the whole canvas)
-    col = mix(col, uAccent, 0.05 + 0.07 * smoothstep(0.4, 1.0, f));
+    // Accent bleed (subtle amber wash)
+    col = mix(col, uAccent, 0.03 + 0.04 * smoothstep(0.4, 1.0, f));
 
     // Barely-there breathing pulse
-    col += 0.008 * sin(uTime * 0.25 + f * 6.2831);
+    col += 0.006 * sin(uTime * 0.25 + f * 6.2831);
 
     // Vignette toward the edges
     float vig = smoothstep(1.25, 0.25, length(p));
@@ -110,14 +110,14 @@ export default function FluidBackground() {
     () => ({
       uTime: { value: 0 },
       uResolution: { value: new THREE.Vector2(1, 1) },
-      uAccent: { value: new THREE.Color('#0096b4') },
+      uAccent: { value: new THREE.Color('#d9a15b') },
       uDim: { value: 0 },
     }),
     [],
   )
 
-  // Muted teal accent (fixed palette — no persona switching)
-  const target = useMemo(() => new THREE.Color('#0096b4'), [])
+  // Amber accent (fixed palette)
+  const target = useMemo(() => new THREE.Color('#d9a15b'), [])
 
   useFrame((state, delta) => {
     const mat = matRef.current

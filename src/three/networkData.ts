@@ -8,38 +8,31 @@ import {
   subscribePortfolio,
   type PortfolioState,
 } from '../data/portfolioStore'
+import { computeForceLayout, type ForceEdge, type ForceNode } from './forceLayout'
 
 /**
- * The multi-head neural network for Tab 1.
+ * The multi-head neural network for Tab 1 — now a force-directed constellation.
  *
  * Content — the skills, coursework, experiences, projects and wiring — lives
- * in `src/data/portfolioStore.ts`. This module builds the *layout* from a
- * store snapshot: four volumetric columns spaced along X, deterministic
- * organic scatter inside each column, curved edges, traversal and the derived
- * lookups the 3D layer and DOM overlays share.
+ * in `src/data/portfolioStore.ts`. This module builds the graph from a store
+ * snapshot: node defs by kind, real wiring edges, the force-directed 3D layout
+ * from `forceLayout.ts` (cached by signature), traversal helpers and the
+ * derived lookups the 3D layer and DOM overlays share.
  *
- *   1. Core Skills & Tools      (skill nodes)
- *   2. Highlighted Coursework   (course nodes)
- *   3. Applied Experiences      (Output Head A)
- *   4. Projects & Deliverables  (Output Head B)
+ * Kinds (kept as `col` for colours / semantics):
+ *   0  Core Skills & Tools      (skill nodes)
+ *   1  Highlighted Coursework   (course nodes)
+ *   2  Applied Experiences      (Output Head A)
+ *   3  Projects & Deliverables  (Output Head B)
  *
  * REACTIVITY
- *   `buildNetworkGraph(state)` is pure: same store content → same graph, so
- *   the deterministic jitter never reflows on an unrelated re-render.
+ *   `buildNetworkGraph(state)` is pure: same store content → same graph.
  *   A module-level subscription watches the store; when the structural
- *   signature changes (skills / courses / experiences / projects / wiring) the
- *   graph is rebuilt once and every subscriber is notified:
- *
- *     useNetworkGraph()   React hook (renders the 3D layer + overlays)
- *     getNetworkGraph()   non-React read (frame loops, event handlers)
- *
- *   `columns`, `nodeDefs`, `nodeById`, `edges`, … remain as live exports of the
- *   current graph for backwards compatibility, but new code should read them
- *   off the graph object so it re-renders when the graph changes.
+ *   signature changes the graph is rebuilt once and every subscriber notified.
  */
 
 /* ------------------------------------------------------------------ */
-/* Deterministic PRNG — organic offsets stay stable across builds      */
+/* Deterministic PRNG — dust only; the layout has its own seeded PRNG   */
 /* ------------------------------------------------------------------ */
 
 function mulberry32(seed: number) {
@@ -59,29 +52,20 @@ export interface ColumnDef {
   id: 'skills' | 'coursework' | 'experience' | 'projects'
   title: string
   hint: string
-  x: number
   color: string
   nodes: string[]
-  /** nodes per Z slice — the column is a slab, not a flat wall */
-  zCols: number
-  rowGap: number
-  zGap: number
   radius: number
-  /** output columns are clickable (raycast → reverse traversal) */
+  /** output kinds are clickable (raycast → reverse traversal) */
   output: boolean
 }
 
-/** Presentation of each of the four columns. Content comes from the store. */
+/** Presentation of the four kinds. Positions now come from forceLayout.ts. */
 export const COLUMN_META: Omit<ColumnDef, 'nodes'>[] = [
   {
     id: 'skills',
     title: 'Core Skills & Tools',
     hint: 'input layer',
-    x: -11.6,
-    color: '#0096b4',
-    zCols: 5,
-    rowGap: 0.86,
-    zGap: 1.15,
+    color: '#e9e2d3',
     radius: 0.105,
     output: false,
   },
@@ -89,11 +73,7 @@ export const COLUMN_META: Omit<ColumnDef, 'nodes'>[] = [
     id: 'coursework',
     title: 'Highlighted Coursework',
     hint: 'hidden layer',
-    x: -3.9,
-    color: '#4577c9',
-    zCols: 4,
-    rowGap: 0.92,
-    zGap: 1.2,
+    color: '#d9a15b',
     radius: 0.11,
     output: false,
   },
@@ -101,11 +81,7 @@ export const COLUMN_META: Omit<ColumnDef, 'nodes'>[] = [
     id: 'experience',
     title: 'Applied Experiences',
     hint: 'output head A',
-    x: 4.1,
-    color: '#a8946b',
-    zCols: 1,
-    rowGap: 2.0,
-    zGap: 0,
+    color: '#a4492f',
     radius: 0.26,
     output: true,
   },
@@ -113,11 +89,7 @@ export const COLUMN_META: Omit<ColumnDef, 'nodes'>[] = [
     id: 'projects',
     title: 'Projects & Deliverables',
     hint: 'output head B',
-    x: 11.2,
-    color: '#58b7cf',
-    zCols: 2,
-    rowGap: 1.35,
-    zGap: 1.5,
+    color: '#5f8f84',
     radius: 0.26,
     output: true,
   },
@@ -125,6 +97,7 @@ export const COLUMN_META: Omit<ColumnDef, 'nodes'>[] = [
 
 export interface NetworkNodeDef {
   id: string
+  /** kind index: 0 skills · 1 coursework · 2 experiences · 3 projects */
   col: number
   pos: THREE.Vector3
   radius: number
@@ -147,6 +120,13 @@ export interface Traversal {
   depth: Map<string, number>
 }
 
+export interface LayoutInfo {
+  ms: number
+  cached: boolean
+  incremental: boolean
+  iterations: number
+}
+
 /** Everything the 3D layer, the camera rig and the DOM overlays need. */
 export interface NetworkGraph {
   /** structural key — two states with the same key lay out identically */
@@ -154,10 +134,7 @@ export interface NetworkGraph {
   columns: ColumnDef[]
   nodeDefs: NetworkNodeDef[]
   nodeById: Map<string, NetworkNodeDef>
-  /** top of each column — where the billboard heading floats */
-  columnTop: number[]
   edges: EdgeDef[]
-  edgePositions: Float32Array
   /** direct prerequisites of each node (outgoing edges) */
   outgoing: Record<string, string[]>
   /** source label → prerequisite labels (flattened from the store) */
@@ -166,10 +143,10 @@ export interface NetworkGraph {
   projectNodeId: Record<string, string>
   /** store experience id → its network node id */
   roleNodeId: Record<string, string>
-  /** output-column ids (the clickable raycast targets) */
+  /** output-kind ids (the clickable raycast targets) */
   outputNodeIds: Set<string>
-  /** ids of nodes that carry a wiring entry */
-  wiredSources: Set<string>
+  /** diagnostics for the last layout run */
+  layout: LayoutInfo
 }
 
 /* ------------------------------------------------------------------ */
@@ -203,11 +180,7 @@ export function graphSignature(s: PortfolioState): string {
 /* ------------------------------------------------------------------ */
 
 export function buildNetworkGraph(state: PortfolioState): NetworkGraph {
-  /* A fresh PRNG per build: the same content always yields the same layout,
-     and a content change reflows deterministically instead of accumulating
-     random drift across rebuilds. */
-  const rand = mulberry32(GRAPH_SEED)
-
+  const signature = graphSignature(state)
   const projectNodeId = projectNodeLabels(state)
   const roleNodeId = experienceNodeLabels(state)
 
@@ -225,80 +198,45 @@ export function buildNetworkGraph(state: PortfolioState): NetworkGraph {
 
   const wiring = flatWiring(state)
 
-  /* ---- node positions ---- */
+  /* ---- node defs (positions filled in after the layout) ---- */
   const nodeDefs: NetworkNodeDef[] = []
   const nodeById = new Map<string, NetworkNodeDef>()
 
   columns.forEach((col, ci) => {
-    const n = col.nodes.length
-    col.nodes.forEach((id, i) => {
-      /* Layout:
-         - input/hidden columns: a volumetric slab (rows × Z slices)
-         - output columns: a single zigzag column — every node gets its own Y
-           row (no two output nodes ever stack behind each other on screen)
-           while alternating Z keeps the column genuinely 3D. */
-      const output = col.output
-      const row = output ? i : Math.floor(i / col.zCols)
-      const zi = i % col.zCols
-      const rows = output
-        ? n
-        : Math.ceil(n / col.zCols)
-      const zSpread = output ? (col.zGap || 0.9) * 0.6 : col.zGap
-      const pos = new THREE.Vector3(
-        col.x + (rand() - 0.5) * 1.3, // loose X scatter inside the layer
-        (row - (rows - 1) / 2) * col.rowGap + (rand() - 0.5) * 0.62, // organic Y
-        (output
-          ? (i % 2 === 0 ? -1 : 1) * zSpread
-          : (zi - (col.zCols - 1) / 2) * zSpread) + (rand() - 0.5) * 0.8, // organic Z
-      )
-      // A duplicated label (two skills with the same name) would collide in
-      // the lookup map, so later duplicates get a suffixed id.
+    col.nodes.forEach((id) => {
+      // A duplicated label would collide in the lookup map, so later
+      // duplicates get a suffixed id.
       let nodeId = id
       let dup = 2
       while (nodeById.has(nodeId)) nodeId = `${id} #${dup++}`
-
       const def: NetworkNodeDef = {
         id: nodeId,
         col: ci,
-        pos,
+        pos: new THREE.Vector3(),
         radius: col.radius,
         color: col.color,
-        output,
+        output: col.output,
       }
       nodeDefs.push(def)
       nodeById.set(nodeId, def)
     })
   })
 
-  const columnTop: number[] = columns.map((_, ci) => {
-    const tops = nodeDefs.filter((n) => n.col === ci).map((n) => n.pos.y)
-    return tops.length ? Math.max(...tops) : 0
-  })
-
-  /* ---- edges ---- */
-  const edges: EdgeDef[] = []
+  /* ---- raw wiring edges by node id ---- */
+  const rawEdges: { from: string; to: string }[] = []
   for (const [from, targets] of Object.entries(wiring)) {
     const src = nodeById.get(from)
     if (!src) continue
     for (const rawTo of targets) {
       const dst = nodeById.get(rawTo)
       if (!dst) continue
-      // Blend source → target column colour so wires read as flow direction.
-      const c = new THREE.Color(src.color).lerp(new THREE.Color(dst.color), 0.5)
-      edges.push({ from, to: dst.id, a: src.pos, b: dst.pos, color: c })
+      rawEdges.push({ from: src.id, to: dst.id })
     }
   }
 
-  const edgePositions = new Float32Array(
-    edges.flatMap((e) => [e.a.x, e.a.y, e.a.z, e.b.x, e.b.y, e.b.z]),
-  )
-
-  const outgoing: Record<string, string[]> = {}
-  for (const e of edges) (outgoing[e.from] ??= []).push(e.to)
-
   /* ---- hub size: how many outputs depend on a node ---- */
   const dependents = new Map<string, number>()
-  for (const e of edges) dependents.set(e.to, (dependents.get(e.to) ?? 0) + 1)
+  for (const e of rawEdges) dependents.set(e.to, (dependents.get(e.to) ?? 0) + 1)
 
   for (const def of nodeDefs) {
     if (def.output) continue
@@ -307,20 +245,50 @@ export function buildNetworkGraph(state: PortfolioState): NetworkGraph {
     def.radius *= 1 + Math.min(0.75, Math.log1p(d) * 0.24)
   }
 
+  /* ---- force-directed constellation layout (cached by signature) ---- */
+  const forceNodes: ForceNode[] = nodeDefs.map((def) => ({
+    id: def.id,
+    kind: def.col,
+    output: def.output,
+    hub: dependents.get(def.id) ?? 0,
+  }))
+  const forceEdges: ForceEdge[] = rawEdges.map((e) => ({ from: e.from, to: e.to }))
+  const layoutResult = computeForceLayout(signature, forceNodes, forceEdges)
+  for (const def of nodeDefs) {
+    const p = layoutResult.positions[def.id]
+    if (p) def.pos.set(p[0], p[1], p[2])
+  }
+
+  /* ---- edges with real positions and blended colours ---- */
+  const edges: EdgeDef[] = []
+  for (const e of rawEdges) {
+    const src = nodeById.get(e.from)
+    const dst = nodeById.get(e.to)
+    if (!src || !dst) continue
+    const c = new THREE.Color(src.color).lerp(new THREE.Color(dst.color), 0.5)
+    edges.push({ from: src.id, to: dst.id, a: src.pos, b: dst.pos, color: c })
+  }
+
+  const outgoing: Record<string, string[]> = {}
+  for (const e of edges) (outgoing[e.from] ??= []).push(e.to)
+
   return {
-    signature: graphSignature(state),
+    signature,
     columns,
     nodeDefs,
     nodeById,
-    columnTop,
     edges,
-    edgePositions,
     outgoing,
     wiring,
     projectNodeId,
     roleNodeId,
     outputNodeIds: new Set(nodeDefs.filter((n) => n.output).map((n) => n.id)),
-    wiredSources: new Set(Object.keys(wiring)),
+    layout: {
+      ms: Math.round(layoutResult.ms * 100) / 100,
+      cached: layoutResult.cached,
+      incremental: layoutResult.incremental,
+      iterations: layoutResult.iterations,
+    },
   }
 }
 
@@ -348,6 +316,72 @@ export function traverse(
     })
   }
   return { nodes, edges: edgeIdx, depth }
+}
+
+/**
+ * Every output head (project or role) whose reverse traversal includes
+ * `nodeId` — i.e. everything that depends on a skill or course.
+ */
+export function outputsDependingOn(
+  nodeId: string,
+  graph: NetworkGraph = getNetworkGraph(),
+): string[] {
+  const out: string[] = []
+  for (const id of graph.outputNodeIds) {
+    if (id === nodeId) {
+      out.push(id)
+      continue
+    }
+    if (traverse(id, graph).nodes.has(nodeId)) out.push(id)
+  }
+  // Stable display order: projects first, then roles, by node id.
+  out.sort((a, b) => {
+    const da = graph.nodeById.get(a)
+    const db = graph.nodeById.get(b)
+    return (da?.col ?? 0) - (db?.col ?? 0) || a.localeCompare(b)
+  })
+  return out
+}
+
+/** Merge the reverse traversals of several output heads into one lit set. */
+export function unionTraversal(
+  startIds: string[],
+  graph: NetworkGraph = getNetworkGraph(),
+): Traversal {
+  const nodes = new Set<string>()
+  const edges = new Set<number>()
+  const depth = new Map<string, number>()
+  for (const id of startIds) {
+    const t = traverse(id, graph)
+    for (const n of t.nodes) {
+      nodes.add(n)
+      const d = t.depth.get(n) ?? 0
+      const prev = depth.get(n)
+      if (prev === undefined || d < prev) depth.set(n, d)
+    }
+    for (const e of t.edges) edges.add(e)
+  }
+  return { nodes, edges, depth }
+}
+
+/** The reveal set for hovering a node: full reverse traversal for outputs,
+ *  direct edges for any other node. */
+export function hoverTraversal(
+  nodeId: string,
+  graph: NetworkGraph = getNetworkGraph(),
+): Traversal {
+  const def = graph.nodeById.get(nodeId)
+  if (def?.output) return traverse(nodeId, graph)
+  const nodes = new Set<string>([nodeId])
+  const edges = new Set<number>()
+  graph.edges.forEach((e, i) => {
+    if (e.from === nodeId || e.to === nodeId) {
+      edges.add(i)
+      nodes.add(e.from)
+      nodes.add(e.to)
+    }
+  })
+  return { nodes, edges, depth: new Map([[nodeId, 0]]) }
 }
 
 /* ------------------------------------------------------------------ */
@@ -413,29 +447,21 @@ export function useNetworkGraph(): NetworkGraph {
 export let columns: ColumnDef[]
 export let nodeDefs: NetworkNodeDef[]
 export let nodeById: Map<string, NetworkNodeDef>
-export let columnTop: number[]
 export let edges: EdgeDef[]
-export let edgePositions: Float32Array
 export let outgoing: Record<string, string[]>
 export let wiring: Record<string, string[]>
 export let projectNodeId: Record<string, string>
 export let roleNodeId: Record<string, string>
-export let outputNodeIds: Set<string>
-export let wiredSources: Set<string>
 
 function syncLegacy(g: NetworkGraph) {
   columns = g.columns
   nodeDefs = g.nodeDefs
   nodeById = g.nodeById
-  columnTop = g.columnTop
   edges = g.edges
-  edgePositions = g.edgePositions
   outgoing = g.outgoing
   wiring = g.wiring
   projectNodeId = g.projectNodeId
   roleNodeId = g.roleNodeId
-  outputNodeIds = g.outputNodeIds
-  wiredSources = g.wiredSources
 }
 
 /* Build immediately so the legacy exports are populated for any module that
